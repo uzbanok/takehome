@@ -2,6 +2,9 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
+    # Required by serializer normalizers (MapQueryString payload mapping).
+    property_access: true
+
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 

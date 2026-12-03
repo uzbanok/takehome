@@ -11,12 +11,15 @@ final readonly class PriceRequest
     private const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
     public function __construct(
+        #[Assert\Type('string')]
         #[Assert\NotBlank(message: 'Parameter "factory" is required.')]
         #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Parameter "factory" must be a lowercase slug (letters, digits, hyphens).')]
         public ?string $factory = null,
+        #[Assert\Type('string')]
         #[Assert\NotBlank(message: 'Parameter "collection" is required.')]
         #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Parameter "collection" must be a lowercase slug (letters, digits, hyphens).')]
         public ?string $collection = null,
+        #[Assert\Type('string')]
         #[Assert\NotBlank(message: 'Parameter "article" is required.')]
         #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Parameter "article" must be a lowercase slug (letters, digits, hyphens).')]
         public ?string $article = null,
