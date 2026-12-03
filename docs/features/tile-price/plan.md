@@ -20,6 +20,6 @@ Ordered checklist. Each task is independently verifiable (test/build).
       DTO validation, JSON response `{"price", "factory", "collection", "article"}`;
       map validation → 400, not found → 404, scraper failure → 502 (JSON `{"error": ...}`).
       Verify: functional tests (`App\Tests`) with mocked HTTP: 200 happy path, 400, 404, 502.
-- [ ] 7. Full verification: `bin/phpunit` (all tests green), `bin/sf cache:warmup` +
+- [x] 7. Full verification: `bin/phpunit` (all tests green), `bin/sf cache:warmup` +
       `bin/composer lint:check` (PHPStan + PHP-CS-Fixer clean).
       Commit: `feat(tile-price): add price endpoint scraping tile.expert`.
