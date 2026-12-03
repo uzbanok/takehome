@@ -25,6 +25,10 @@
         <env name="APP_SECRET" value=""/>
         <env name="APP_SHARE_DIR" value="var/share"/>
         <!-- ###- symfony/framework-bundle ### -->
+
+        <!-- The dist config bootstraps vendor/autoload.php directly (no Dotenv),
+             so env vars referenced by config (routing default_uri) need explicit values. -->
+        <env name="DEFAULT_URI" value="http://localhost"/>
     </php>
     <testsuites>
         <testsuite name="app">

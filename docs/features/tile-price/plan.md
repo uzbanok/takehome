@@ -16,7 +16,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
       Verify: unit tests against fixture HTML files (success fixture, no-price fixture, malformed HTML).
 - [x] 5. Add 1-hour caching around scraping (symfony/cache, cache key per factory/collection/article).
       Verify: unit test — second call within TTL is served from cache without a second HTTP call.
-- [ ] 6. Create `App\Api\Price\Controller\PriceController` with attribute route `GET /api/price`,
+- [x] 6. Create `App\Api\Price\Controller\PriceController` with attribute route `GET /api/price`,
       DTO validation, JSON response `{"price", "factory", "collection", "article"}`;
       map validation → 400, not found → 404, scraper failure → 502 (JSON `{"error": ...}`).
       Verify: functional tests (`App\Tests`) with mocked HTTP: 200 happy path, 400, 404, 502.
