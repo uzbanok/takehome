@@ -1,0 +1,56 @@
+# Patterns are relative to the build context (the project root) and used by
+# BuildKit because this file sits next to .docker/Dockerfile as
+# <dockerfile>.dockerignore. Never bake secrets or local runtime state in.
+# Application files live in app/; host tooling stays at the root.
+.env
+.env.*
+!.env.example
+.docker/.env
+
+.git
+.gitignore
+.idea
+.vscode
+.kilo
+
+# Runtime state (created inside containers)
+app/var/
+app/vendor/
+app/node_modules/
+
+# Local scaffolding temp dir
+app/skeleton/
+
+# App env files: container runtime env comes from .docker/.env via env_file.
+# app/.env itself ships — Symfony's runtime bootEnv() requires the file to
+# exist, real env vars still win over it, and it holds no secrets.
+# Local/variant env files stay out.
+app/.env.*
+!app/.env.example
+
+# QA tooling stays dev-only: dev serves app/ via the bind mount, so these are
+# available and editable in dev; they must never enter the prod artifact
+# (belt-and-braces removal also exists in the app_build stage).
+app/phpunit.dist.xml
+app/phpunit.xml.dist
+app/phpstan.neon
+app/phpstan.dist.neon
+app/.php-cs-fixer.dist.php
+app/.php-cs-fixer.php
+app/.php-cs-fixer.cache
+app/.phpunit.cache/
+app/tests/
+
+# Docker/compose tooling itself (php/ and nginx/ ARE build inputs — keep them)
+.docker/Dockerfile
+.docker/Dockerfile.dockerignore
+.docker/compose.yaml
+.docker/compose.override.yaml
+.docker/compose.prod.yaml
+
+# Host-side wrappers (run on the host with docker, not inside images)
+bin/composer
+bin/sf
+bin/phpunit
+
+*.md

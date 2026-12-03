@@ -1,0 +1,26 @@
+# Dev layer — merged on top of compose.yaml:
+#   docker compose up -d --build
+# Application files live in app/ on the host and are mounted at /app.
+# Image tags follow the project name set by `make setup`.
+services:
+  php:
+    image: ${COMPOSE_PROJECT_NAME}-php:dev
+    volumes:
+      - ../app:/app
+    environment:
+      XDEBUG_MODE: ${XDEBUG_MODE:-debug}
+      MAILER_DSN: smtp://mailer:1025
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-web:dev
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ../app/public:/app/public:ro
+
+  mailer:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"

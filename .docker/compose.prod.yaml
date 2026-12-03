@@ -1,0 +1,23 @@
+# Prod layer — explicitly layered on top of the base file (make prod-up):
+#   docker compose -f .docker/compose.yaml -f .docker/compose.prod.yaml up -d --build
+# Image tags follow the project name set by `make setup`.
+services:
+  php:
+    image: ${COMPOSE_PROJECT_NAME}-php:prod
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile
+      target: php_prod
+    restart: unless-stopped
+    environment:
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-false}
+
+  web:
+    image: ${COMPOSE_PROJECT_NAME}-web:prod
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile
+      target: web
+    ports:
+      - "80:80"
+    restart: unless-stopped

@@ -1,0 +1,32 @@
+# Base layer: definitions shared by every environment.
+#   Dev :  make up                (or: docker compose up -d --build)
+#   Prod:  make prod-up           (or: docker compose -f .docker/compose.yaml -f .docker/compose.prod.yaml up -d --build)
+# Compose paths below resolve against this file's directory; `..` is the project root.
+# The database is external: point DATABASE_URL in .docker/.env at it.
+# No default project name: an unset COMPOSE_PROJECT_NAME must fail loudly
+# instead of silently colliding with another checkout's stack.
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME not set - run make setup to create .docker/.env}
+
+services:
+  php:
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile
+      target: php_dev
+      args:
+        WITH_XDEBUG: ${WITH_XDEBUG:-false}
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    env_file:
+      - .env
+
+  web:
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile
+      target: web
+    depends_on:
+      - php
+
+volumes:
+  composer_cache:

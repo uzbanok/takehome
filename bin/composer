@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run Composer inside an ephemeral container — the host needs nothing but Docker.
+# Operates on app/ (mounted at /app).
+# Usage: bin/composer <composer args>   e.g. bin/composer install
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p app
+
+project="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .docker/.env 2>/dev/null | head -n 1 | tr -d '"' || true)"
+if [[ -z "$project" ]]; then
+    echo "error: COMPOSE_PROJECT_NAME not found in .docker/.env - run 'make setup' first" >&2
+    exit 1
+fi
+volume="${project}_composer_cache"
+docker volume create "$volume" >/dev/null
+
+# Keep the tag in sync with the prod build: it is read from .docker/Dockerfile.
+composer_tag="$(sed -n 's/^FROM composer:\([^ ]*\).*/\1/p' .docker/Dockerfile 2>/dev/null | head -n 1 || true)"
+if [[ -z "$composer_tag" ]]; then
+    echo "error: no 'FROM composer:<tag>' found in .docker/Dockerfile" >&2
+    exit 1
+fi
+
+tty_flags=()
+if [ -t 0 ]; then
+    tty_flags+=(--interactive --tty)
+fi
+
+exec docker run --rm \
+    "${tty_flags[@]}" \
+    --user "$(id -u):$(id -g)" \
+    --volume "$PWD/app:/app" \
+    --workdir /app \
+    --volume "$volume:/tmp" \
+    --env COMPOSER_HOME=/tmp/composer-home \
+    --env COMPOSER_CACHE_DIR=/tmp/composer-cache \
+    --env COMPOSER_MEMORY_LIMIT=-1 \
+    composer:"$composer_tag" "$@"

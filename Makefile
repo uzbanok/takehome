@@ -1,0 +1,62 @@
+# Host-side entrypoints: the host needs nothing but Docker, make and bash.
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+.ONESHELL:
+
+COMPOSE := docker compose -f .docker/compose.yaml
+DEV     := $(COMPOSE) -f .docker/compose.override.yaml
+PROD    := $(COMPOSE) -f .docker/compose.prod.yaml
+
+# Pre-seed answers non-interactively, e.g.: make setup PROJECT_NAME=myapp
+export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET FORCE
+
+.PHONY: help setup up down logs prod-up prod-down
+
+help: ## List available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
+	    awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwrites)
+	@set -euo pipefail
+	if [[ -f .docker/.env && "$${FORCE:-}" != "1" ]]; then
+	    echo "error: .docker/.env already exists." >&2
+	    echo "       Delete it first, or run: make setup FORCE=1" >&2
+	    exit 1
+	fi
+	prompt() {
+	    local var=$$1 label=$$2 def=$$3 answer=''
+	    if [[ -z "$${!var:-}" ]]; then
+	        read -rp "$$label [$$def]: " answer || true
+	        printf -v "$$var" '%s' "$${answer:-$$def}"
+	    fi
+	}
+	prompt PROJECT_NAME 'Project name' "$$(basename "$$PWD")"
+	prompt HOST_UID    'Host UID'     "$$(id -u)"
+	prompt HOST_GID    'Host GID'     "$$(id -g)"
+	prompt DATABASE_URL 'DATABASE_URL' 'sqlite:///:memory:'
+	prompt APP_SECRET  'APP_SECRET'   "$$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+	esc() { sed -e 's/[\\/&]/\\&/g' <<< "$$1"; }
+	sed \
+	    -e "s|{{PROJECT_NAME}}|$$(esc "$$PROJECT_NAME")|g" \
+	    -e "s|{{HOST_UID}}|$$(esc "$$HOST_UID")|g" \
+	    -e "s|{{HOST_GID}}|$$(esc "$$HOST_GID")|g" \
+	    -e "s|{{DATABASE_URL}}|$$(esc "$$DATABASE_URL")|g" \
+	    -e "s|{{APP_SECRET}}|$$(esc "$$APP_SECRET")|g" \
+	    .docker/.env.template > .docker/.env
+	echo "Wrote .docker/.env (project '$$PROJECT_NAME', uid $$HOST_UID, gid $$HOST_GID)"
+
+up: ## Start the dev stack (builds images)
+	$(DEV) up -d --build
+
+down: ## Stop the dev stack
+	$(DEV) down
+
+logs: ## Tail dev stack logs
+	$(DEV) logs -f
+
+prod-up: ## Build and start the prod stack (port 80)
+	$(PROD) up -d --build
+
+prod-down: ## Stop the prod stack
+	$(PROD) down

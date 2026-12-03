@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Symfony console via Docker. Uses the running php service, or a one-off
+# container if the stack is down.
+# Usage: bin/sf <command>   e.g. bin/sf about
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export COMPOSE_FILE="${COMPOSE_FILE:-.docker/compose.yaml:.docker/compose.override.yaml}"
+
+if [ -n "$(docker compose ps -q php 2>/dev/null)" ]; then
+    exec docker compose exec php php bin/console "$@"
+fi
+exec docker compose run --rm --no-deps php php bin/console "$@"

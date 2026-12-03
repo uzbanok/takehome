@@ -1,0 +1,10 @@
+# PHPStan — Symfony extension is auto-registered by phpstan/extension-installer.
+# The container dump only exists after the dev kernel was compiled:
+#   bin/sf cache:warmup
+parameters:
+    level: 6
+    paths:
+        - src
+        - tests
+    symfony:
+        containerXmlPath: %currentWorkingDirectory%/var/cache/dev/App_KernelDevDebugContainer.xml
