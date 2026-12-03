@@ -2,9 +2,9 @@
 
 Ordered checklist. Each task is independently verifiable (test/build).
 
-- [ ] 1. Add dependencies: `symfony/http-client`, `symfony/cache` (+ `symfony/dom-crawler` if needed for parsing).
+- [x] 1. Add dependencies: `symfony/http-client`, `symfony/cache` (+ `symfony/dom-crawler` if needed for parsing).
       Verify: `bin/composer install` succeeds, `bin/composer lint:check` still passes.
-- [ ] 2. Create `App\Api\Price\Dto\PriceRequest` query DTO with validation constraints
+- [x] 2. Create `App\Api\Price\Dto\PriceRequest` query DTO with validation constraints
       (`NotBlank`, slug-format regex on `factory`, `collection`, `article`).
       Verify: unit test — valid DTO passes; blank/malformed values raise validation errors (400 case).
 - [ ] 3. Create `App\Api\Price\Scraper\TileExpertPriceScraper`:
