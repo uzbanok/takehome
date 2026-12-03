@@ -7,7 +7,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
 - [x] 2. Create `App\Api\Price\Dto\PriceRequest` query DTO with validation constraints
       (`NotBlank`, slug-format regex on `factory`, `collection`, `article`).
       Verify: unit test — valid DTO passes; blank/malformed values raise validation errors (400 case).
-- [ ] 3. Create `App\Api\Price\Scraper\TileExpertPriceScraper`:
+- [x] 3. Create `App\Api\Price\Scraper\TileExpertPriceScraper`:
       builds `https://tile.expert/it/tile/<factory>/<collection>/a/<article>`,
       fetches via Symfony HttpClient with browser-like headers.
       Verify: unit test with `MockHttpClient` — correct URL, headers sent, upstream 404 mapped to a not-found result, network error mapped to a failure result.
