@@ -11,10 +11,10 @@ Ordered checklist. Each task is independently verifiable (test/build).
       builds `https://tile.expert/it/tile/<factory>/<collection>/a/<article>`,
       fetches via Symfony HttpClient with browser-like headers.
       Verify: unit test with `MockHttpClient` — correct URL, headers sent, upstream 404 mapped to a not-found result, network error mapped to a failure result.
-- [ ] 4. Implement price extraction from HTML in the scraper (JSON-LD `Product` price →
+- [x] 4. Implement price extraction from HTML in the scraper (JSON-LD `Product` price →
       `itemprop="price"` → visible `€` amount fallback), based on saved HTML fixtures.
       Verify: unit tests against fixture HTML files (success fixture, no-price fixture, malformed HTML).
-- [ ] 5. Add 1-hour caching around scraping (symfony/cache, cache key per factory/collection/article).
+- [x] 5. Add 1-hour caching around scraping (symfony/cache, cache key per factory/collection/article).
       Verify: unit test — second call within TTL is served from cache without a second HTTP call.
 - [ ] 6. Create `App\Api\Price\Controller\PriceController` with attribute route `GET /api/price`,
       DTO validation, JSON response `{"price", "factory", "collection", "article"}`;

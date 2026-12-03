@@ -21,3 +21,17 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    App\Api\Price\Scraper\CachedPriceScraper:
+        arguments:
+            $inner: '@App\Api\Price\Scraper\TileExpertPriceScraper'
+            $pool: '@app.tile_price.cache'
+
+    App\Api\Price\Scraper\PriceScraperInterface: '@App\Api\Price\Scraper\CachedPriceScraper'
+
+    app.tile_price.cache:
+        class: Symfony\Component\Cache\Adapter\FilesystemAdapter
+        arguments:
+            $namespace: 'tile_price'
+            $defaultLifetime: !php/const App\Api\Price\Scraper\CachedPriceScraper::TTL
+            $directory: '%kernel.cache_dir%/tile-price'
