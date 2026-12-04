@@ -251,6 +251,9 @@ final class OrdersRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findById(999999));
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function fullRow(): array
     {
         return [
