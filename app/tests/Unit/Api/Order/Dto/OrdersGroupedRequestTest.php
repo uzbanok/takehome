@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Api\Order\Dto;
+
+use App\Api\Order\Dto\OrdersGroupedRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+use Symfony\Component\Validator\Validation;
+
+final class OrdersGroupedRequestTest extends TestCase
+{
+    public function testDefaultsAreApplied(): void
+    {
+        $request = new OrdersGroupedRequest();
+
+        self::assertSame(1, $request->page);
+        self::assertSame(20, $request->perPage);
+        self::assertNull($request->year);
+        self::assertNull($request->month);
+        self::assertSame('year', $request->groupBy());
+        self::assertNoViolations($request);
+    }
+
+    public function testYearOnlyResolvesToMonthLevel(): void
+    {
+        $request = new OrdersGroupedRequest(year: 2026, month: null);
+
+        self::assertSame('month', $request->groupBy());
+        self::assertNoViolations($request);
+    }
+
+    public function testYearAndMonthResolveToDayLevel(): void
+    {
+        $request = new OrdersGroupedRequest(year: 2026, month: 3);
+
+        self::assertSame('day', $request->groupBy());
+        self::assertNoViolations($request);
+    }
+
+    #[DataProvider('boundaryValidProvider')]
+    public function testBoundaryValuesAreValid(OrdersGroupedRequest $request): void
+    {
+        self::assertNoViolations($request);
+    }
+
+    public static function boundaryValidProvider(): \Generator
+    {
+        yield 'lowest page' => [new OrdersGroupedRequest(page: 1)];
+        yield 'lowest perPage' => [new OrdersGroupedRequest(perPage: 1)];
+        yield 'highest perPage' => [new OrdersGroupedRequest(perPage: 100)];
+        yield 'lowest year' => [new OrdersGroupedRequest(year: 1000)];
+        yield 'highest year' => [new OrdersGroupedRequest(year: 9999)];
+        yield 'lowest month' => [new OrdersGroupedRequest(year: 2026, month: 1)];
+        yield 'highest month' => [new OrdersGroupedRequest(year: 2026, month: 12)];
+    }
+
+    #[DataProvider('invalidProvider')]
+    public function testInvalidRequestsAreRejected(
+        OrdersGroupedRequest $request,
+        string $expectedPath,
+    ): void {
+        $violations = $this->validate($request);
+
+        self::assertGreaterThanOrEqual(1, $violations->count());
+
+        $paths = [];
+        foreach ($violations as $violation) {
+            $paths[] = $violation->getPropertyPath();
+        }
+
+        self::assertContains($expectedPath, $paths, "Expected a violation for \"$expectedPath\".");
+    }
+
+    public static function invalidProvider(): \Generator
+    {
+        yield 'page zero' => [new OrdersGroupedRequest(page: 0), 'page'];
+        yield 'page negative' => [new OrdersGroupedRequest(page: -1), 'page'];
+        yield 'perPage zero' => [new OrdersGroupedRequest(perPage: 0), 'perPage'];
+        yield 'perPage above maximum' => [new OrdersGroupedRequest(perPage: 101), 'perPage'];
+        yield 'perPage negative' => [new OrdersGroupedRequest(perPage: -20), 'perPage'];
+        yield 'year below minimum' => [new OrdersGroupedRequest(year: 999), 'year'];
+        yield 'year above maximum' => [new OrdersGroupedRequest(year: 10000), 'year'];
+        yield 'month without year' => [new OrdersGroupedRequest(month: 3), 'month'];
+        yield 'month zero' => [new OrdersGroupedRequest(year: 2026, month: 0), 'month'];
+        yield 'month above maximum' => [new OrdersGroupedRequest(year: 2026, month: 13), 'month'];
+    }
+
+    private function validate(OrdersGroupedRequest $request): ConstraintViolationListInterface
+    {
+        $validator = Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->getValidator();
+
+        return $validator->validate($request);
+    }
+
+    private function assertNoViolations(OrdersGroupedRequest $request): void
+    {
+        $violations = $this->validate($request);
+
+        $messages = [];
+        foreach ($violations as $violation) {
+            $messages[] = $violation->getPropertyPath().': '.$violation->getMessage();
+        }
+
+        self::assertSame([], $messages, 'Expected no violations.');
+    }
+}
