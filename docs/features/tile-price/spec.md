@@ -22,7 +22,11 @@ product page, extracts the price in euros, and returns it as JSON.
 - The page is fetched server-side with browser-like HTTP headers (User-Agent, Accept,
   Accept-Language, etc.) because tile.expert applies bot protection (plain requests
   receive HTTP 403).
-- The product page is expected to show a single price per article; that price is returned.
+- A product page shows the main unit price (per piece or per m²) plus secondary
+  figures (per-box price, volume-discount tiers, struck-through market price).
+  The returned `price` is the main unit price: the first `data-price-raw` price
+  tag on the page. In particular, the JSON-LD `Product.offers.price` on real
+  tile.expert pages holds the per-box price and must not win over it.
 - Price parsing should be resilient to HTML layout changes and work from saved HTML
   fixtures during development: prefer structured sources first (JSON-LD `Product`
   schema, `itemprop="price"` meta/elements), then visible euro-amount patterns.

@@ -56,29 +56,37 @@ final class PriceRequestTest extends TestCase
         self::assertCount(3, $violations);
     }
 
-    #[DataProvider('malformedArticleProvider')]
-    public function testMalformedArticleIsRejected(string $malformed): void
+    #[DataProvider('malformedParamProvider')]
+    public function testMalformedParamIsRejected(string $property, string $malformed): void
     {
         $violations = $this->validate(new PriceRequest(
-            factory: self::VALID['factory'],
-            collection: self::VALID['collection'],
-            article: $malformed,
+            factory: 'factory' === $property ? $malformed : self::VALID['factory'],
+            collection: 'collection' === $property ? $malformed : self::VALID['collection'],
+            article: 'article' === $property ? $malformed : self::VALID['article'],
         ));
 
         self::assertCount(1, $violations);
-        self::assertSame('article', $violations[0]->getPropertyPath());
+        self::assertSame($property, $violations[0]->getPropertyPath());
     }
 
-    public static function malformedArticleProvider(): \Generator
+    public static function malformedParamProvider(): \Generator
     {
-        yield 'uppercase' => ['K263-Arteseta'];
-        yield 'spaces' => ['k263 arteseta'];
-        yield 'underscore' => ['k263_arteseta'];
-        yield 'leading hyphen' => ['-k263'];
-        yield 'trailing hyphen' => ['k263-'];
-        yield 'double hyphen' => ['k263--arteseta'];
-        yield 'special chars' => ['k263/arteseta'];
-        yield 'accents' => ['camoscio-é'];
+        $malformed = [
+            'uppercase' => 'K263-Arteseta',
+            'spaces' => 'k263 arteseta',
+            'underscore' => 'k263_arteseta',
+            'leading hyphen' => '-k263',
+            'trailing hyphen' => 'k263-',
+            'double hyphen' => 'k263--arteseta',
+            'special chars' => 'k263/arteseta',
+            'accents' => 'camoscio-é',
+        ];
+
+        foreach (['factory', 'collection', 'article'] as $property) {
+            foreach ($malformed as $label => $value) {
+                yield "$property $label" => [$property, $value];
+            }
+        }
     }
 
     private function validate(PriceRequest $request): ConstraintViolationListInterface

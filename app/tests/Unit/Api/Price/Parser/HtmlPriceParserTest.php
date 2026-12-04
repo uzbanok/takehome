@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Api\Price\Scraper;
+namespace App\Tests\Unit\Api\Price\Parser;
 
-use App\Api\Price\Scraper\HtmlPriceParser;
+use App\Api\Price\Parser\HtmlPriceParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DomCrawler\Crawler;
 
 final class HtmlPriceParserTest extends TestCase
 {
@@ -14,7 +15,7 @@ final class HtmlPriceParserTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->parser = new HtmlPriceParser();
+        $this->parser = new HtmlPriceParser(new Crawler());
     }
 
     #[DataProvider('fixtureProvider')]
@@ -32,6 +33,8 @@ final class HtmlPriceParserTest extends TestCase
         yield 'euro prefix format' => ['product-eur-prefix.html', 59.99];
         yield 'aggregate offer lowPrice' => ['product-aggregate-offer.html', 1299.0];
         yield 'malformed html falls back to visible price' => ['product-malformed.html', 59.99];
+        yield 'real trim page returns unit price, not sidebar range or box price' => ['real-trim-unit-price.html', 12.5];
+        yield 'real tile page returns unit price, not json-ld box price' => ['real-tile-unit-price.html', 59.99];
     }
 
     public function testPageWithoutPriceReturnsNull(): void
@@ -63,6 +66,24 @@ final class HtmlPriceParserTest extends TestCase
             .'</script>';
 
         self::assertSame(20.0, $this->parser->parse($html));
+    }
+
+    public function testPriceTagTakesPrecedenceOverJsonLdBoxPrice(): void
+    {
+        $html = '<script type="application/ld+json">'
+            .'{"@type":"Product","offers":{"@type":"Offer","price":"107.98"}}'
+            .'</script>'
+            .'<span class="js-price-tag" data-measure="mq" data-price-raw="59.99">59,99 €/mq</span>';
+
+        self::assertSame(59.99, $this->parser->parse($html));
+    }
+
+    public function testPriceTagUsesFirstOccurrenceNotDiscountTier(): void
+    {
+        $html = '<span class="js-price-tag" data-price-raw="59.99">59,99 €/mq</span>'
+            .'<span class="js-price-tag" data-price-raw="53.99">53,99 €/mq</span>';
+
+        self::assertSame(59.99, $this->parser->parse($html));
     }
 
     public function testJsonLdGraphWithArrayTypeAndNumericPrice(): void

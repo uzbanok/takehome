@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Api\Price\EventListener;
+namespace App\Api\EventListener;
 
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;

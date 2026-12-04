@@ -2,35 +2,62 @@
 
 declare(strict_types=1);
 
-namespace App\Api\Price\Scraper;
+namespace App\Api\Price\Parser;
+
+use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * Extracts a price from a tile.expert product page.
  *
  * Strategy, most reliable source first:
- *  1. JSON-LD "Product" schema (offers.price / lowPrice),
- *  2. microdata: any element with itemprop="price" (content attribute, then text),
- *  3. visible euro amount ("59,99 €" or "€ 59,99"), Italian number format aware.
+ *  1. the tile.expert price tag (first element with data-price-raw, the main
+ *     unit price shown on the page — €/pz or €/mq),
+ *  2. JSON-LD "Product" schema (offers.price / lowPrice) — note that on real
+ *     tile.expert pages offers.price is the per-box price, so it only serves
+ *     as a fallback when the price tag is missing,
+ *  3. microdata: any element with itemprop="price" (content attribute, then text),
+ *  4. visible euro amount ("59,99 €" or "€ 59,99"), Italian number format aware.
  */
-final class HtmlPriceParser implements PriceHtmlParser
+final class HtmlPriceParser implements HtmlPriceParserInterface
 {
+    public function __construct(private readonly Crawler $crawler)
+    {
+    }
+
     public function parse(string $html): ?float
     {
-        $price = $this->priceFromJsonLd($html)
-            ?? $this->priceFromItemProp($html)
-            ?? $this->priceFromVisibleEuroAmount($html);
+        $this->crawler->clear();
+        $this->crawler->add($html);
+
+        $price = $this->priceFromPriceTag()
+            ?? $this->priceFromJsonLd()
+            ?? $this->priceFromItemProp()
+            ?? $this->priceFromVisibleEuroAmount();
 
         return null !== $price && $price > 0.0 ? $price : null;
     }
 
-    private function priceFromJsonLd(string $html): ?float
+    private function priceFromPriceTag(): ?float
     {
-        if (!preg_match_all('/<script[^>]*type=["\']application\/ld\+json["\'][^>]*>(.*?)<\/script>/is', $html, $matches)) {
-            return null;
+        foreach ($this->crawler->filterXPath('//*[@data-price-raw]') as $element) {
+            if (!$element instanceof \DOMElement || !$element->hasAttribute('data-price-raw')) {
+                continue;
+            }
+
+            $price = self::normalizePriceValue($element->getAttribute('data-price-raw'));
+
+            if (null !== $price) {
+                return $price;
+            }
         }
 
-        foreach ($matches[1] as $json) {
-            $data = json_decode(trim((string) $json), true);
+        return null;
+    }
+
+    private function priceFromJsonLd(): ?float
+    {
+        foreach ($this->crawler->filterXPath('//script[@type="application/ld+json"]') as $script) {
+            $data = json_decode(trim($script->textContent), true);
 
             if (!is_array($data)) {
                 continue;
@@ -136,50 +163,36 @@ final class HtmlPriceParser implements PriceHtmlParser
         return null;
     }
 
-    private function priceFromItemProp(string $html): ?float
+    private function priceFromItemProp(): ?float
     {
-        $dom = $this->loadHtml($html);
+        foreach ($this->crawler->filterXPath('//*[@itemprop="price"]/@content') as $attribute) {
+            $price = self::parseNumericString($attribute->nodeValue ?? '');
 
-        if (null === $dom) {
-            return null;
-        }
-
-        $xpath = new \DOMXPath($dom);
-
-        $contentNodes = $xpath->query('//*[@itemprop="price"]/@content');
-
-        if ($contentNodes instanceof \DOMNodeList) {
-            foreach ($contentNodes as $node) {
-                $value = $node->nodeValue;
-
-                if (null !== $value) {
-                    $price = self::parseNumericString($value);
-
-                    if (null !== $price) {
-                        return $price;
-                    }
-                }
+            if (null !== $price) {
+                return $price;
             }
         }
 
-        $textNodes = $xpath->query('//*[@itemprop="price" and not(@content)]');
+        foreach ($this->crawler->filterXPath('//*[@itemprop="price" and not(@content)]') as $element) {
+            $price = self::parseNumericString($element->textContent);
 
-        if ($textNodes instanceof \DOMNodeList) {
-            foreach ($textNodes as $node) {
-                $price = self::parseNumericString($node->textContent);
-
-                if (null !== $price) {
-                    return $price;
-                }
+            if (null !== $price) {
+                return $price;
             }
         }
 
         return null;
     }
 
-    private function priceFromVisibleEuroAmount(string $html): ?float
+    private function priceFromVisibleEuroAmount(): ?float
     {
-        $decoded = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $body = $this->crawler->filterXPath('//body');
+
+        if (0 === $body->count()) {
+            return null;
+        }
+
+        $text = $body->text(null, false);
 
         $patterns = [
             '/(\d[\d\.,]*\d|\d)\s*€/u',
@@ -187,7 +200,7 @@ final class HtmlPriceParser implements PriceHtmlParser
         ];
 
         foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $decoded, $matches)) {
+            if (preg_match($pattern, $text, $matches)) {
                 $price = self::parseNumericString($matches[1]);
 
                 if (null !== $price) {
@@ -197,20 +210,6 @@ final class HtmlPriceParser implements PriceHtmlParser
         }
 
         return null;
-    }
-
-    private function loadHtml(string $html): ?\DOMDocument
-    {
-        $dom = new \DOMDocument();
-        $internalErrors = libxml_use_internal_errors(true);
-
-        try {
-            $loaded = $dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        } finally {
-            libxml_use_internal_errors($internalErrors);
-        }
-
-        return false !== $loaded ? $dom : null;
     }
 
     private static function normalizePriceValue(mixed $value): ?float

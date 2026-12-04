@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Api\Price\Scraper;
 
+use App\Api\Price\Parser\HtmlPriceParserInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-final class TileExpertPriceScraper implements PriceScraperInterface
+final class PriceScraper implements PriceScraperInterface
 {
     private const BASE_URL = 'https://tile.expert';
 
@@ -29,7 +30,7 @@ final class TileExpertPriceScraper implements PriceScraperInterface
 
     public function __construct(
         private readonly HttpClientInterface $client,
-        private readonly PriceHtmlParser $parser,
+        private readonly HtmlPriceParserInterface $parser,
         private readonly string $baseUrl = self::BASE_URL,
     ) {
     }
