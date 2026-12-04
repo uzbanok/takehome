@@ -75,7 +75,7 @@ counts grouped by the requested calendar granularity.
   against ground-truth `SELECT` queries executed via the same DBAL connection
   in the test, and by asserting response shape, meta invariants and ordering.
 - Error responses — JSON with an `error` message and a meaningful HTTP status:
-  - `422` — invalid query parameters: `month` without `year`, non-integer or
+  - `400` — invalid query parameters: `month` without `year`, non-integer or
     out-of-range `page`/`perPage`/`year`/`month`.
 - Implementation follows the project global rules: idiomatic Symfony,
   attribute-based routing, DTO with validation, JSON responses.
@@ -109,7 +109,7 @@ counts grouped by the requested calendar granularity.
 5. Defaults apply when omitted (`page=1`, `perPage=20`); `perPage` above 100 is
    rejected; each `count` equals the number of matching `orders` rows.
 6. `month` without `year` and any out-of-range / non-integer parameter returns
-   HTTP 422 with JSON `{"error": ...}`.
+   HTTP 400 with JSON `{"error": ...}`.
 7. `bin/phpunit` passes (DTO unit tests + read-only functional tests against
    the real DB from `DATABASE_URL`: endpoint output matches ground-truth
    `SELECT` queries executed in the tests).

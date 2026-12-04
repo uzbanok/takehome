@@ -7,7 +7,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
       `year` (int 1980..2100), `month` (int 1..12, requires `year`);
       expose the resolved drill-down level (year/month/day).
       Verify: unit test — defaults, valid combinations pass; `month` without `year`,
-      out-of-range and non-integer values raise validation errors (422 case).
+      out-of-range and non-integer values raise validation errors (400 case).
 - [x] 2. Create `App\Api\Order\Repository\OrderStatisticsRepository` on the Doctrine
       DBAL default connection: grouped order counts from `orders` by `YEAR()` /
       `MONTH()` / `DAY()` of `create_date`; year/month filters as sargable
@@ -25,7 +25,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
       Verify: functional tests (read-only, real DB) — 200 happy paths for
       year/month/day levels compared with ground-truth `SELECT` queries,
       pagination meta (defaults, totalItems as group count), DESC ordering,
-      page slicing; 422 with JSON `{"error": ...}` for `month` without `year`
+      page slicing; 400 with JSON `{"error": ...}` for `month` without `year`
       and invalid parameters.
 - [x] 4. Full verification: `bin/phpunit` (all tests green),
       `bin/sf cache:warmup` + `bin/composer lint:check` (PHPStan + PHP-CS-Fixer clean).

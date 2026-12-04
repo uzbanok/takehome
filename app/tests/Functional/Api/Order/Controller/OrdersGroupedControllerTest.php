@@ -153,26 +153,26 @@ final class OrdersGroupedControllerTest extends WebTestCase
         self::assertSame([], $this->decodedData($client));
     }
 
-    public function testMonthWithoutYearReturns422(): void
+    public function testMonthWithoutYearReturns400(): void
     {
         $client = self::createClient();
 
         $client->request('GET', '/api/orders/grouped?month=3');
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(400);
         $error = $this->decodedError($client);
         self::assertStringContainsStringIgnoringCase('month', $error);
         self::assertStringContainsStringIgnoringCase('year', $error);
     }
 
     #[DataProvider('invalidQueryProvider')]
-    public function testInvalidQueriesReturn422(string $query): void
+    public function testInvalidQueriesReturn400(string $query): void
     {
         $client = self::createClient();
 
         $client->request('GET', '/api/orders/grouped'.$query);
 
-        self::assertResponseStatusCodeSame(422);
+        self::assertResponseStatusCodeSame(400);
         self::assertNotSame('', $this->decodedError($client));
     }
 

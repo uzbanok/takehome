@@ -22,7 +22,7 @@ final class OrdersGroupedController
 
     #[Route('/api/orders/grouped', name: 'api_orders_grouped', methods: ['GET'])]
     public function __invoke(
-        #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)]
+        #[MapQueryString(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
         OrdersGroupedRequest $ordersGroupedRequest,
     ): JsonResponse {
         $totalItems = $this->repository->countGroups(
