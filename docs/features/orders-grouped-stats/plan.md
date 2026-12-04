@@ -18,7 +18,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
       Verify: functional test against the real DB from `DATABASE_URL`, read-only —
       compare repository results with ground-truth `SELECT` queries executed in
       the test; assert grouped counts, filters, ordering and paging per level.
-- [ ] 3. Create `App\Api\Order\Controller\OrdersGroupedController` with attribute
+- [x] 3. Create `App\Api\Order\Controller\OrdersGroupedController` with attribute
       route `GET /api/orders/grouped` (`MapQueryString`, validation failed status 422)
       returning the JSON envelope `{"meta": {page, perPage, totalItems, totalPages,
       groupBy}, "data": [...]}`.
