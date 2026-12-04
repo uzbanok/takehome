@@ -26,6 +26,10 @@
         <env name="APP_SHARE_DIR" value="var/share"/>
         <!-- ###- symfony/framework-bundle ### -->
 
+        <!-- Default target for OrdersRepository; SOAP write tests override
+             this to a dedicated test table before booting the kernel. -->
+        <env name="ORDERS_TABLE" value="orders"/>
+
         <!-- The dist config bootstraps vendor/autoload.php directly (no Dotenv),
              so env vars referenced by config (routing default_uri) need explicit values. -->
         <env name="DEFAULT_URI" value="http://localhost"/>
