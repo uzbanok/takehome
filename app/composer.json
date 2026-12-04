@@ -5,6 +5,8 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.2",
+        "doctrine/dbal": "^4.6",
+        "doctrine/doctrine-bundle": "^3.4",
         "symfony/cache": "7.4.*",
         "symfony/console": "7.4.*",
         "symfony/dom-crawler": "7.4.*",
