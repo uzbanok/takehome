@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Api\Order\Repository;
 
+use App\Api\Order\GroupBy;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
 final readonly class OrderStatisticsRepository
 {
-    private const LEVEL_YEAR = 'year';
-    private const LEVEL_MONTH = 'month';
-    private const LEVEL_DAY = 'day';
-
     public function __construct(
         private readonly Connection $connection,
     ) {
@@ -32,9 +29,9 @@ final readonly class OrderStatisticsRepository
         $level = $this->resolveLevel($year, $month);
 
         $sql = match ($level) {
-            self::LEVEL_YEAR => 'SELECT YEAR(create_date) AS year, COUNT(*) AS count FROM orders',
-            self::LEVEL_MONTH => 'SELECT YEAR(create_date) AS year, MONTH(create_date) AS month, COUNT(*) AS count FROM orders',
-            self::LEVEL_DAY => 'SELECT YEAR(create_date) AS year, MONTH(create_date) AS month, DAY(create_date) AS day, COUNT(*) AS count FROM orders',
+            GroupBy::Year => 'SELECT YEAR(create_date) AS year, COUNT(*) AS count FROM orders',
+            GroupBy::Month => 'SELECT YEAR(create_date) AS year, MONTH(create_date) AS month, COUNT(*) AS count FROM orders',
+            GroupBy::Day => 'SELECT YEAR(create_date) AS year, MONTH(create_date) AS month, DAY(create_date) AS day, COUNT(*) AS count FROM orders',
         }.$this->whereSql($year)
             .' GROUP BY '.implode(', ', $this->levelExpressions($level))
             .' ORDER BY '.implode(' DESC, ', $this->levelExpressions($level)).' DESC'
@@ -49,10 +46,10 @@ final readonly class OrderStatisticsRepository
         $items = [];
         foreach ($this->connection->executeQuery($sql, $params, $types)->fetchAllAssociative() as $row) {
             $item = ['year' => (int) $row['year']];
-            if (self::LEVEL_YEAR !== $level) {
+            if (GroupBy::Year !== $level) {
                 $item['month'] = (int) $row['month'];
             }
-            if (self::LEVEL_DAY === $level) {
+            if (GroupBy::Day === $level) {
                 $item['day'] = (int) $row['day'];
             }
             $item['count'] = (int) $row['count'];
@@ -71,9 +68,9 @@ final readonly class OrderStatisticsRepository
         $level = $this->resolveLevel($year, $month);
 
         $sql = match ($level) {
-            self::LEVEL_YEAR => 'SELECT COUNT(DISTINCT YEAR(create_date)) AS total FROM orders',
-            self::LEVEL_MONTH => 'SELECT COUNT(DISTINCT MONTH(create_date)) AS total FROM orders',
-            self::LEVEL_DAY => 'SELECT COUNT(DISTINCT DAY(create_date)) AS total FROM orders',
+            GroupBy::Year => 'SELECT COUNT(DISTINCT YEAR(create_date)) AS total FROM orders',
+            GroupBy::Month => 'SELECT COUNT(DISTINCT MONTH(create_date)) AS total FROM orders',
+            GroupBy::Day => 'SELECT COUNT(DISTINCT DAY(create_date)) AS total FROM orders',
         }.$this->whereSql($year);
 
         [$params, $types] = $this->rangeParameters($year, $month);
@@ -112,32 +109,27 @@ final readonly class OrderStatisticsRepository
     }
 
     /**
-     * @param self::LEVEL_YEAR|self::LEVEL_MONTH|self::LEVEL_DAY $level
-     *
      * @return list<string>
      */
-    private function levelExpressions(string $level): array
+    private function levelExpressions(GroupBy $level): array
     {
         return match ($level) {
-            self::LEVEL_YEAR => ['YEAR(create_date)'],
-            self::LEVEL_MONTH => ['YEAR(create_date)', 'MONTH(create_date)'],
-            self::LEVEL_DAY => ['YEAR(create_date)', 'MONTH(create_date)', 'DAY(create_date)'],
+            GroupBy::Year => ['YEAR(create_date)'],
+            GroupBy::Month => ['YEAR(create_date)', 'MONTH(create_date)'],
+            GroupBy::Day => ['YEAR(create_date)', 'MONTH(create_date)', 'DAY(create_date)'],
         };
     }
 
-    /**
-     * @return self::LEVEL_YEAR|self::LEVEL_MONTH|self::LEVEL_DAY
-     */
-    private function resolveLevel(?int $year, ?int $month): string
+    private function resolveLevel(?int $year, ?int $month): GroupBy
     {
         if (null !== $month) {
-            return self::LEVEL_DAY;
+            return GroupBy::Day;
         }
 
         if (null !== $year) {
-            return self::LEVEL_MONTH;
+            return GroupBy::Month;
         }
 
-        return self::LEVEL_YEAR;
+        return GroupBy::Year;
     }
 }

@@ -37,7 +37,7 @@ final class OrdersGroupedController
                 'perPage' => $ordersGroupedRequest->perPage(),
                 'totalItems' => $totalItems,
                 'totalPages' => $totalPages,
-                'groupBy' => $ordersGroupedRequest->groupBy(),
+                'groupBy' => $ordersGroupedRequest->groupBy()->value,
             ],
             'data' => $this->repository->findGroupedCounts(
                 $ordersGroupedRequest->year(),

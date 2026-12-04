@@ -187,8 +187,10 @@ final class OrdersGroupedControllerTest extends WebTestCase
         yield 'perPage above maximum' => ['?perPage=101'];
         yield 'perPage garbage' => ['?perPage=abc'];
         yield 'perPage empty' => ['?perPage='];
-        yield 'year below minimum' => ['?year=999'];
-        yield 'year above maximum' => ['?year=10000'];
+        yield 'year below minimum' => ['?year=1979'];
+        yield 'year above maximum' => ['?year=2101'];
+        yield 'year four digits out of range' => ['?year=1000'];
+        yield 'year above maximum old four digit' => ['?year=9999'];
         yield 'year fraction' => ['?year=2026.5'];
         yield 'year garbage' => ['?year=abc'];
         yield 'year empty' => ['?year='];

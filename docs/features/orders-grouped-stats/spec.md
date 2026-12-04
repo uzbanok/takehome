@@ -19,7 +19,7 @@ counts grouped by the requested calendar granularity.
 - Query parameters:
   - `page` — optional positive integer, default `1`.
   - `perPage` — optional integer, default `20`, allowed range `1..100`.
-  - `year` — optional 4-digit integer (`1000..9999`).
+  - `year` — optional integer (`1980..2100`).
   - `month` — optional integer `1..12`; **requires `year`**: `month` without
     `year` is a validation error.
 - Drill-down grouping on `orders.create_date`:

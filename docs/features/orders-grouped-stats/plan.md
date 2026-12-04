@@ -4,7 +4,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
 
 - [x] 1. Create `App\Api\Order\Dto\OrdersGroupedRequest` query DTO with validation
       constraints: `page` (positive int, default 1), `perPage` (int 1..100, default 20),
-      `year` (int 1000..9999), `month` (int 1..12, requires `year`);
+      `year` (int 1980..2100), `month` (int 1..12, requires `year`);
       expose the resolved drill-down level (year/month/day).
       Verify: unit test — defaults, valid combinations pass; `month` without `year`,
       out-of-range and non-integer values raise validation errors (422 case).
