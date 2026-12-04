@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Api\Order\Repository;
 
-use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
@@ -26,7 +25,7 @@ final readonly class OrderStatisticsRepository
      * Periods are ordered newest first; the result is the limit/offset slice.
      *
      * @return list<array<string, int>> items always carry "year" and "count",
-     *         plus "month" and "day" as the level requires
+     *                                  plus "month" and "day" as the level requires
      */
     public function findGroupedCounts(?int $year, ?int $month, int $limit, int $offset): array
     {
@@ -97,8 +96,8 @@ final readonly class OrderStatisticsRepository
         }
 
         $start = null !== $month
-            ? new DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month))
-            : new DateTimeImmutable(sprintf('%04d-01-01', $year));
+            ? new \DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month))
+            : new \DateTimeImmutable(sprintf('%04d-01-01', $year));
         $end = null !== $month ? $start->modify('+1 month') : $start->modify('+1 year');
 
         return [
@@ -113,6 +112,8 @@ final readonly class OrderStatisticsRepository
     }
 
     /**
+     * @param self::LEVEL_YEAR|self::LEVEL_MONTH|self::LEVEL_DAY $level
+     *
      * @return list<string>
      */
     private function levelExpressions(string $level): array

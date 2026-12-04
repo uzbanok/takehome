@@ -230,7 +230,7 @@ final class OrdersGroupedControllerTest extends WebTestCase
      */
     private function groundTruthYears(Connection $connection): array
     {
-        /** @var list<array{year: int, count: int}> */
+        /* @var list<array{year: int, count: int}> */
         return $this->groupedGroundTruth($connection, "DATE_FORMAT(create_date, '%Y')", '', [], 'year');
     }
 
@@ -239,7 +239,7 @@ final class OrdersGroupedControllerTest extends WebTestCase
      */
     private function groundTruthMonths(Connection $connection, int $year): array
     {
-        /** @var list<array{year: int, month: int, count: int}> */
+        /* @var list<array{year: int, month: int, count: int}> */
         return $this->groupedGroundTruth(
             $connection,
             "DATE_FORMAT(create_date, '%m')",
@@ -254,7 +254,7 @@ final class OrdersGroupedControllerTest extends WebTestCase
      */
     private function groundTruthDays(Connection $connection, int $year, int $month): array
     {
-        /** @var list<array{year: int, month: int, day: int, count: int}> */
+        /* @var list<array{year: int, month: int, day: int, count: int}> */
         return $this->groupedGroundTruth(
             $connection,
             "DATE_FORMAT(create_date, '%d')",
@@ -319,10 +319,7 @@ final class OrdersGroupedControllerTest extends WebTestCase
 
     private function connection(): Connection
     {
-        $connection = self::getContainer()->get(Connection::class);
-        \assert($connection instanceof Connection);
-
-        return $connection;
+        return self::getContainer()->get(Connection::class);
     }
 
     /**

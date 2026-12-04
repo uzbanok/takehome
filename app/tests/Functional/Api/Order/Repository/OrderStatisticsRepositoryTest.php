@@ -24,10 +24,8 @@ final class OrderStatisticsRepositoryTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $connection = self::getContainer()->get(Connection::class);
-        \assert($connection instanceof Connection);
-        $this->connection = $connection;
-        $this->repository = new OrderStatisticsRepository($connection);
+        $this->connection = self::getContainer()->get(Connection::class);
+        $this->repository = new OrderStatisticsRepository($this->connection);
     }
 
     public function testYearLevelMatchesGroundTruth(): void
@@ -171,7 +169,7 @@ final class OrderStatisticsRepositoryTest extends KernelTestCase
      */
     private function groundTruthMonths(int $year): array
     {
-        /** @var list<array{year: int, month: int, count: int}> */
+        /* @var list<array{year: int, month: int, count: int}> */
         return $this->groupedGroundTruth(
             "DATE_FORMAT(create_date, '%m')",
             ' WHERE YEAR(create_date) = '.$year,
@@ -185,7 +183,7 @@ final class OrderStatisticsRepositoryTest extends KernelTestCase
      */
     private function groundTruthDays(int $year, int $month): array
     {
-        /** @var list<array{year: int, month: int, day: int, count: int}> */
+        /* @var list<array{year: int, month: int, day: int, count: int}> */
         return $this->groupedGroundTruth(
             "DATE_FORMAT(create_date, '%d')",
             ' WHERE YEAR(create_date) = '.$year.' AND MONTH(create_date) = '.$month,
