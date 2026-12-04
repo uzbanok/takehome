@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SOAP contract for the orders integration (document/literal wrapped).
+  Field constraints mirror docs/features/orders-soap-create/schema.md.
+  Numeric columns are typed xsd:string with documented lexical formats so
+  that validation happens in the service (strict, collected violations)
+  instead of a coercing SOAP decoder; date columns use xsd:date/xsd:dateTime.
+  All violations are returned as a single SOAP-ENV:Client fault.
+-->
+<wsdl:definitions name="Orders"
+    targetNamespace="urn:app:orders:soap:v1"
+    xmlns:tns="urn:app:orders:soap:v1"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/">
+
+  <wsdl:types>
+    <xsd:schema targetNamespace="urn:app:orders:soap:v1" elementFormDefault="qualified">
+
+      <xsd:element name="CreateOrderRequest" type="tns:CreateOrderRequest">
+        <xsd:annotation><xsd:documentation>Creates a new order row. Mandatory: hash, token, pay_type, locale, name. Omitted optional fields take the DB default (NOT NULL with default) or NULL (nullable). id, create_date and update_date are server-managed and never accepted.</xsd:documentation></xsd:annotation>
+      </xsd:element>
+      <xsd:complexType name="CreateOrderRequest">
+        <xsd:sequence>
+            <xsd:element name="hash" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 32 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="user_id" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="token" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 64 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 10 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="status" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="email" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tax_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="discount" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_index" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_country" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_region" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_city" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_address" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 300 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_building" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone_code" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sex" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_surname" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="company_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_type" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_date_execution" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_reason" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="proposed_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="ship_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tracking_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_email" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_phone" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_contact_data" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="locale" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 5 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cur_rate" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="currency" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="measure" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="name" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="description" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 1000 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="warehouse_data" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="step" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_equal" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_transfer_requested" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="accept_pay" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cancel_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="weight_gross" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="product_review" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="mirror" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="process" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="fact_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="entrance_review" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="payment_euro" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="spec_price" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="show_msg" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_price_euro" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_payer" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sending_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_calculate_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="full_payment_date" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_details" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_apartment_office" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+        </xsd:sequence>
+      </xsd:complexType>
+
+      <xsd:element name="UpdateOrderRequest" type="tns:UpdateOrderRequest">
+        <xsd:annotation><xsd:documentation>Patches the order row identified by id (mandatory). Every other field is optional: a provided value overwrites the column (explicit null clears nullable columns), omitted fields stay unchanged. create_date is untouched; update_date is refreshed by the server.</xsd:documentation></xsd:annotation>
+      </xsd:element>
+      <xsd:complexType name="UpdateOrderRequest">
+        <xsd:sequence>
+            <xsd:element name="id" type="xsd:string"><xsd:annotation><xsd:documentation>Row identifier (MySQL int range).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="hash" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 32 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="user_id" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="token" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 64 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 10 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="status" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="email" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tax_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="discount" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_min" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_max" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_index" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_country" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_region" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_city" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_address" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 300 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_building" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone_code" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sex" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_surname" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="company_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_date_execution" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_reason" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="proposed_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="ship_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tracking_number" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_email" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_phone" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_contact_data" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="locale" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 5 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cur_rate" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="currency" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="measure" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="name" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="description" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 1000 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="warehouse_data" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="step" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_equal" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_transfer_requested" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="accept_pay" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cancel_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="weight_gross" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="product_review" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="mirror" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="process" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="fact_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="entrance_review" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="payment_euro" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="spec_price" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="show_msg" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_price_euro" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_payer" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sending_date" type="xsd:dateTime" minOccurs="0"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_calculate_type" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="full_payment_date" type="xsd:date" minOccurs="0"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_details" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_apartment_office" type="xsd:string" minOccurs="0"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+        </xsd:sequence>
+      </xsd:complexType>
+
+      <xsd:complexType name="Order">
+        <xsd:sequence>
+            <xsd:element name="id" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="hash" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 32 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="user_id" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="token" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 64 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="number" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 10 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="status" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="email" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_type" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="vat_number" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 100 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tax_number" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="discount" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_type" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_min" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_max" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_min" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_confirm_max" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_min" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_time_fast_pay_max" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_min" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_old_time_max" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_index" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_country" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_region" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_city" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_address" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 300 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_building" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone_code" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_phone" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sex" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_name" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="client_surname" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="company_name" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_type" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="pay_date_execution" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="offset_reason" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="proposed_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="ship_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="tracking_number" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_name" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_email" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="manager_phone" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 20 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_name" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 50 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="carrier_contact_data" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 255 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="locale" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 5 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cur_rate" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="currency" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="measure" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 3 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="name" type="xsd:string"><xsd:annotation><xsd:documentation>String of at most 200 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="description" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 1000 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="warehouse_data" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="step" type="xsd:string"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_equal" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_transfer_requested" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="accept_pay" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="cancel_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="weight_gross" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="product_review" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="mirror" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="process" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="fact_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="entrance_review" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="payment_euro" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="spec_price" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="show_msg" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-128, 127] (tinyint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_price_euro" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Numeric string (MySQL DOUBLE).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="address_payer" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-2147483648, 2147483647] (int column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="sending_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_calculate_type" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Integer in [-32768, 32767] (smallint column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="full_payment_date" type="xsd:date" nillable="true"><xsd:annotation><xsd:documentation>Calendar date.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="bank_details" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>Unbounded string (LONGTEXT column).</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="delivery_apartment_office" type="xsd:string" nillable="true"><xsd:annotation><xsd:documentation>String of at most 30 characters.</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="create_date" type="xsd:dateTime"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+            <xsd:element name="update_date" type="xsd:dateTime" nillable="true"><xsd:annotation><xsd:documentation>Date-time; stored as "YYYY-MM-DD HH:MM:SS".</xsd:documentation></xsd:annotation></xsd:element>
+        </xsd:sequence>
+      </xsd:complexType>
+
+      <xsd:element name="CreateOrderResponse" type="tns:OperationResponse"/>
+      <xsd:element name="UpdateOrderResponse" type="tns:OperationResponse"/>
+      <xsd:complexType name="OperationResponse">
+        <xsd:sequence>
+            <xsd:element name="order" type="tns:Order"><xsd:annotation><xsd:documentation>The resulting stored order: id and all columns including the server-managed timestamps.</xsd:documentation></xsd:annotation></xsd:element>
+        </xsd:sequence>
+      </xsd:complexType>
+
+    </xsd:schema>
+  </wsdl:types>
+
+  <wsdl:message name="CreateOrderRequestMessage">
+    <wsdl:part name="parameters" element="tns:CreateOrderRequest"/>
+  </wsdl:message>
+  <wsdl:message name="CreateOrderResponseMessage">
+    <wsdl:part name="parameters" element="tns:CreateOrderResponse"/>
+  </wsdl:message>
+  <wsdl:message name="UpdateOrderRequestMessage">
+    <wsdl:part name="parameters" element="tns:UpdateOrderRequest"/>
+  </wsdl:message>
+  <wsdl:message name="UpdateOrderResponseMessage">
+    <wsdl:part name="parameters" element="tns:UpdateOrderResponse"/>
+  </wsdl:message>
+
+  <wsdl:portType name="OrdersPortType">
+    <wsdl:operation name="CreateOrder">
+      <wsdl:input message="tns:CreateOrderRequestMessage"/>
+      <wsdl:output message="tns:CreateOrderResponseMessage"/>
+    </wsdl:operation>
+    <wsdl:operation name="UpdateOrder">
+      <wsdl:input message="tns:UpdateOrderRequestMessage"/>
+      <wsdl:output message="tns:UpdateOrderResponseMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="OrdersBinding" type="tns:OrdersPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="CreateOrder">
+      <soap:operation soapAction="urn:app:orders:soap:v1:CreateOrder" style="document"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="UpdateOrder">
+      <soap:operation soapAction="urn:app:orders:soap:v1:UpdateOrder" style="document"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="OrdersService">
+    <wsdl:port name="OrdersPort" binding="tns:OrdersBinding">
+      <soap:address location="http://127.0.0.1:8080/api/orders/soap"/>
+    </wsdl:port>
+  </wsdl:service>
+
+</wsdl:definitions>
