@@ -8,7 +8,7 @@ Ordered checklist. Each task is independently verifiable (test/build).
       expose the resolved drill-down level (year/month/day).
       Verify: unit test — defaults, valid combinations pass; `month` without `year`,
       out-of-range and non-integer values raise validation errors (422 case).
-- [ ] 2. Create `App\Api\Order\Repository\OrderStatisticsRepository` on the Doctrine
+- [x] 2. Create `App\Api\Order\Repository\OrderStatisticsRepository` on the Doctrine
       DBAL default connection: grouped order counts from `orders` by `YEAR()` /
       `MONTH()` / `DAY()` of `create_date`; year/month filters as sargable
       half-open range predicates on `create_date` (bounds computed in PHP with
