@@ -27,6 +27,6 @@ Ordered checklist. Each task is independently verifiable (test/build).
       pagination meta (defaults, totalItems as group count), DESC ordering,
       page slicing; 422 with JSON `{"error": ...}` for `month` without `year`
       and invalid parameters.
-- [ ] 4. Full verification: `bin/phpunit` (all tests green),
+- [x] 4. Full verification: `bin/phpunit` (all tests green),
       `bin/sf cache:warmup` + `bin/composer lint:check` (PHPStan + PHP-CS-Fixer clean).
       Commit: `feat(orders-grouped-stats): add paginated grouped order statistics endpoint`.
