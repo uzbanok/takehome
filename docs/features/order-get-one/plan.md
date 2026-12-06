@@ -19,5 +19,5 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
       - huge digit id (overflows int) → 404;
       - `POST /api/orders/{existing id}` → 405.
       Verify: `bin/phpunit` passes.
-- [ ] 4. Full validation: `bin/sf cache:warmup` then `bin/composer lint:check`, full `bin/phpunit` run, manual smoke check `curl http://127.0.0.1:8080/api/orders/{id}` if the dev stack is up.
+- [x] 4. Full validation: `bin/sf cache:warmup` then `bin/composer lint:check`, full `bin/phpunit` run, manual smoke check `curl http://127.0.0.1:8080/api/orders/{id}` if the dev stack is up.
       Verify: all green; feature complete for /kh-review.
