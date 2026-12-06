@@ -4,7 +4,7 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
 
 ## Tasks
 
-- [ ] 1. Controller: create `app/src/Api/Order/Controller/OrderGetController.php` following the `OrdersGroupedController` pattern (`#[AsController]`, attribute routing):
+- [x] 1. Controller: create `app/src/Api/Order/Controller/OrderGetController.php` following the `OrdersGroupedController` pattern (`#[AsController]`, attribute routing):
       `#[Route('/api/orders/{id}', name: 'api_orders_get', methods: ['GET'], requirements: ['id' => '\d+'])]`.
       Inject `OrdersRepository`, cast the digit-string id to int, call `findById()`.
       Found → `JsonResponse` with the raw row (flat, column names verbatim, DBAL natives encode as-is).
