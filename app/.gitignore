@@ -9,6 +9,10 @@
 /.env.local.php
 /.env.*.local
 
+# WSDL rendered by `make setup` from orders.wsdl.template (carries the
+# machine-specific application URL and host web port)
+/src/Api/Order/Soap/orders.wsdl
+
 ###> symfony/framework-bundle ###
 /.env.local
 /.env.local.php

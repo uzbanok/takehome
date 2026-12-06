@@ -10,15 +10,17 @@ use App\Api\Order\Soap\Dto\CreateOrderResponse;
 use App\Api\Order\Soap\Dto\OrderData;
 use App\Api\Order\Soap\Dto\UpdateOrderRequest;
 use App\Api\Order\Soap\Dto\UpdateOrderResponse;
+use App\Api\Order\Soap\Exception\ClientSoapFault;
+use App\Api\Order\Soap\Exception\ServerSoapFault;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * SOAP service handler behind the SoapServer: validates the decoded request
  * DTO with the shared contract rule set, persists via the repository and
- * returns the resulting stored order. Violations and a missing order surface
- * as Client faults carrying every message; database failures surface as a
- * Server fault that never leaks internals. The controller reads
- * $lastFaultCode after SoapServer::handle() to map Server faults to HTTP 500.
+ * returns the resulting stored order. Violations and a missing order raise
+ * a ClientSoapFault, database failures a ServerSoapFault — both SoapFault
+ * exceptions, which propagate out of SoapServer::handle() so the controller
+ * can render the fault envelope and map the fault code to the HTTP status.
  */
 final class OrderSoapHandler
 {
@@ -30,62 +32,43 @@ final class OrderSoapHandler
     ) {
     }
 
-    private ?string $lastFaultCode = null;
-
-    /**
-     * Fault code of the last dispatched operation ("Client" or "Server").
-     */
-    public function lastFaultCode(): ?string
+    public function CreateOrder(CreateOrderRequest $request): CreateOrderResponse
     {
-        return $this->lastFaultCode;
-    }
-
-    /**
-     * Clears the fault-code state before a new dispatch.
-     */
-    public function resetFaultCode(): void
-    {
-        $this->lastFaultCode = null;
-    }
-
-    public function CreateOrder(object $request): CreateOrderResponse
-    {
-        $this->lastFaultCode = null;
-        \assert($request instanceof CreateOrderRequest);
         $this->assertValid($request);
 
         try {
             $stored = $this->repository->insert($request->toRow());
-        } catch (\SoapFault $fault) {
-            throw $fault;
         } catch (\Throwable) {
-            throw $this->serverFault();
+            throw new ServerSoapFault();
         }
 
         return new CreateOrderResponse(OrderData::fromRow($stored));
     }
 
-    public function UpdateOrder(object $request): UpdateOrderResponse
+    public function UpdateOrder(UpdateOrderRequest $request): UpdateOrderResponse
     {
-        $this->lastFaultCode = null;
-        \assert($request instanceof UpdateOrderRequest);
         $this->assertValid($request);
 
         $id = $request->id();
 
         try {
-            if (null === $this->repository->findById($id)) {
-                throw $this->clientFault(self::NOT_FOUND_MESSAGE);
-            }
-
-            $stored = $this->repository->update($id, $request->toPatch());
-            if (null === $stored) {
-                throw $this->clientFault(self::NOT_FOUND_MESSAGE);
-            }
-        } catch (\SoapFault $fault) {
-            throw $fault;
+            $found = $this->repository->findById($id);
         } catch (\Throwable) {
-            throw $this->serverFault();
+            throw new ServerSoapFault();
+        }
+
+        if (null === $found) {
+            throw new ClientSoapFault(self::NOT_FOUND_MESSAGE);
+        }
+
+        try {
+            $stored = $this->repository->update($id, $request->toPatch());
+        } catch (\Throwable) {
+            throw new ServerSoapFault();
+        }
+
+        if (null === $stored) {
+            throw new ClientSoapFault(self::NOT_FOUND_MESSAGE);
         }
 
         return new UpdateOrderResponse(OrderData::fromRow($stored));
@@ -103,20 +86,6 @@ final class OrderSoapHandler
             $messages[] = sprintf('%s: %s', $violation->getPropertyPath(), $violation->getMessage());
         }
 
-        throw $this->clientFault(implode("\n", $messages));
-    }
-
-    private function clientFault(string $message): \SoapFault
-    {
-        $this->lastFaultCode = 'Client';
-
-        return new \SoapFault('Client', $message);
-    }
-
-    private function serverFault(): \SoapFault
-    {
-        $this->lastFaultCode = 'Server';
-
-        return new \SoapFault('Server', 'Internal server error.');
+        throw new ClientSoapFault(implode("\n", $messages));
     }
 }

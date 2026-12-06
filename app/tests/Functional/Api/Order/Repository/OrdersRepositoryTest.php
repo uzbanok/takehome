@@ -161,6 +161,24 @@ final class OrdersRepositoryTest extends KernelTestCase
         );
     }
 
+    /**
+     * Server-managed columns passed among the row values are silently
+     * overwritten: no duplicate-column error, no caller value survives.
+     */
+    public function testInsertSilentlyOverwritesServerManagedColumns(): void
+    {
+        $stored = $this->repository->insert(array_merge(OrdersTestSchema::fullRow(), [
+            'id' => '999',
+            'create_date' => '1999-01-01 00:00:00',
+            'update_date' => '1999-01-01 00:00:00',
+        ]));
+
+        self::assertGreaterThan(0, $stored['id']);
+        self::assertNotSame(999, $stored['id']);
+        self::assertLessThanOrEqual(5, abs(time() - strtotime((string) $stored['create_date'])), 'create_date is server-set.');
+        self::assertNull($stored['update_date'], 'update_date stays NULL until the first update.');
+    }
+
     public function testFindByIdReturnsNullForUnknownId(): void
     {
         self::assertNull($this->repository->findById(999999));
@@ -228,27 +246,50 @@ final class OrdersRepositoryTest extends KernelTestCase
         self::assertSame($before['email'], $after['email']);
     }
 
-    public function testUpdateDropsColumnsOutsideTheContractWhitelist(): void
+    /**
+     * The repository takes patch keys at face value (they are the request
+     * DTO's own properties); anything that is not a plain identifier is
+     * rejected outright instead of reaching the SQL layer.
+     */
+    public function testUpdateRejectsColumnsOutsideTheIdentifierPattern(): void
     {
         $before = $this->repository->insert(OrdersTestSchema::fullRow());
 
-        $after = $this->repository->update($before['id'], [
-            'email' => 'still@example.com',
-            'evil' => 'injected',
-            'id' => '777',
-            'create_date' => '1999-01-01 00:00:00',
-        ]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid order column identifier');
 
-        self::assertNotNull($after);
-        self::assertSame('still@example.com', $after['email']);
-        self::assertSame($before['id'], $after['id'], 'id is server-managed and cannot be patched.');
-        self::assertSame($before['create_date'], $after['create_date'], 'create_date is server-managed and cannot be patched.');
-        self::assertSame($before['name'], $after['name']);
+        $this->repository->update($before['id'], [
+            'email' => 'still@example.com',
+            'evil; DROP TABLE orders' => 'injected',
+        ]);
     }
 
     public function testUpdateReturnsNullForUnknownId(): void
     {
         self::assertNull($this->repository->update(999999, ['email' => 'nope@example.com']));
         self::assertNull($this->repository->findById(999999));
+    }
+
+    /**
+     * The server-managed patch keys are silently overwritten: the $id
+     * argument wins over a passed id, `update_date` is server-set and
+     * `create_date` keeps its stored value.
+     */
+    public function testUpdateSilentlyOverwritesServerManagedColumns(): void
+    {
+        $before = $this->repository->insert(OrdersTestSchema::fullRow());
+
+        $after = $this->repository->update((int) $before['id'], [
+            'email' => 'new@example.com',
+            'id' => '777',
+            'create_date' => '1999-01-01 00:00:00',
+            'update_date' => '1999-01-01 00:00:00',
+        ]);
+
+        self::assertNotNull($after);
+        self::assertSame($before['id'], $after['id'], 'The $id argument wins over a passed id.');
+        self::assertSame('new@example.com', $after['email']);
+        self::assertSame($before['create_date'], $after['create_date'], 'create_date keeps its stored value.');
+        self::assertGreaterThan('1999-01-01 00:00:00', $after['update_date'], 'update_date is server-set.');
     }
 }

@@ -9,7 +9,7 @@ DEV     := $(COMPOSE) -f .docker/compose.override.yaml
 PROD    := $(COMPOSE) -f .docker/compose.prod.yaml
 
 # Pre-seed answers non-interactively, e.g.: make setup PROJECT_NAME=myapp
-export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET FORCE
+export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT FORCE
 
 .PHONY: help setup up down logs prod-up prod-down
 
@@ -36,6 +36,9 @@ setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwr
 	prompt HOST_GID    'Host GID'     "$$(id -g)"
 	prompt DATABASE_URL 'DATABASE_URL' 'sqlite:///:memory:'
 	prompt APP_SECRET  'APP_SECRET'   "$$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+	prompt APP_URL     'Application URL (scheme://host, no port, no trailing slash)' 'http://127.0.0.1'
+	prompt WEB_PORT    'Web port on the host machine' '8080'
+	APP_URL=$${APP_URL%/}
 	esc() { sed -e 's/[\\/&]/\\&/g' <<< "$$1"; }
 	sed \
 	    -e "s|{{PROJECT_NAME}}|$$(esc "$$PROJECT_NAME")|g" \
@@ -43,8 +46,15 @@ setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwr
 	    -e "s|{{HOST_GID}}|$$(esc "$$HOST_GID")|g" \
 	    -e "s|{{DATABASE_URL}}|$$(esc "$$DATABASE_URL")|g" \
 	    -e "s|{{APP_SECRET}}|$$(esc "$$APP_SECRET")|g" \
+	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
+	    -e "s|{{WEB_PORT}}|$$(esc "$$WEB_PORT")|g" \
 	    .docker/.env.template > .docker/.env
+	sed \
+	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
+	    -e "s|{{WEB_PORT}}|$$(esc "$$WEB_PORT")|g" \
+	    app/src/Api/Order/Soap/orders.wsdl.template > app/src/Api/Order/Soap/orders.wsdl
 	echo "Wrote .docker/.env (project '$$PROJECT_NAME', uid $$HOST_UID, gid $$HOST_GID)"
+	echo "Wrote app/src/Api/Order/Soap/orders.wsdl (SOAP address $$APP_URL:$$WEB_PORT/api/orders/soap)"
 
 up: ## Start the dev stack (builds images)
 	$(DEV) up -d --build
@@ -55,7 +65,7 @@ down: ## Stop the dev stack
 logs: ## Tail dev stack logs
 	$(DEV) logs -f
 
-prod-up: ## Build and start the prod stack (port 80)
+prod-up: ## Build and start the prod stack (host port from WEB_PORT in .docker/.env)
 	$(PROD) up -d --build
 
 prod-down: ## Stop the prod stack

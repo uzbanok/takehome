@@ -22,7 +22,7 @@ final class OrdersTestSchema
     }
 
     /**
-     * Valid values for every contract column, as the SOAP requests carry
+     * XSD lexical values for every contract column, as the SOAP requests carry
      * them (lexical strings).
      *
      * @return array<string, string>
@@ -63,11 +63,11 @@ final class OrdersTestSchema
             'client_surname' => 'Doe',
             'company_name' => 'ACME',
             'pay_type' => '2',
-            'pay_date_execution' => '2024-01-31 10:20:30',
-            'offset_date' => '2024-02-01 09:00:00',
+            'pay_date_execution' => '2024-01-31T10:20:30',
+            'offset_date' => '2024-02-01T09:00:00',
             'offset_reason' => '2',
-            'proposed_date' => '2024-02-10 00:00:00',
-            'ship_date' => '2024-02-08 08:30:00',
+            'proposed_date' => '2024-02-10T00:00:00',
+            'ship_date' => '2024-02-08T08:30:00',
             'tracking_number' => 'TRK123',
             'manager_name' => 'Max',
             'manager_email' => 'm@x.co',
@@ -85,19 +85,19 @@ final class OrdersTestSchema
             'address_equal' => '0',
             'bank_transfer_requested' => '1',
             'accept_pay' => '1',
-            'cancel_date' => '2024-02-02 12:00:00',
+            'cancel_date' => '2024-02-02T12:00:00',
             'weight_gross' => '2.5',
             'product_review' => '1',
             'mirror' => '3',
             'process' => '1',
-            'fact_date' => '2024-02-09 07:00:00',
+            'fact_date' => '2024-02-09T07:00:00',
             'entrance_review' => '1',
             'payment_euro' => '1',
             'spec_price' => '0',
             'show_msg' => '1',
             'delivery_price_euro' => '12.75',
             'address_payer' => '7',
-            'sending_date' => '2024-02-07 06:00:00',
+            'sending_date' => '2024-02-07T06:00:00',
             'delivery_calculate_type' => '1',
             'full_payment_date' => '2024-03-01',
             'bank_details' => 'IBAN',

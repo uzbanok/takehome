@@ -19,5 +19,5 @@ services:
       dockerfile: .docker/Dockerfile
       target: web
     ports:
-      - "80:80"
+      - "${WEB_PORT:-80}:80"
     restart: unless-stopped

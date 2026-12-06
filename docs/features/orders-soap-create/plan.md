@@ -61,3 +61,38 @@ Checklist — each task is independently verifiable (test/build).
 - [x] 9. **Final verification.** `bin/sf cache:warmup`,
       `bin/composer lint:check`, `bin/phpunit` — all green; tick remaining
       plan items; EXPERIENCE.md entries for any issue met along the way.
+
+- [x] 10. **Full-replacement updates.** Revision: `UpdateOrder` cannot skip
+      fields — requests carry `id` + every contract column (create keeps
+      optional-field defaults). WSDL `UpdateOrderRequest` declares every
+      element required (`minOccurs` dropped, `nillable` kept for nullable
+      columns); `OrderContract::validateUpdate` reports every missing field;
+      `UpdateOrderRequest::toPatch()` returns the complete column map and
+      `isProvided()` is gone; unit + functional tests rewritten (skipped
+      field → Client fault, nothing written). Verify: lint + full test run
+      green.
+
+- [x] 11. **Typemap date conversion.** Revision: the SoapServer `typemap`
+      (`OrderSoapTypes`) decodes `xsd:date`/`xsd:dateTime` request elements
+      to `DateTimeImmutable` (`xsi:nil` → null) and serializes response
+      date values back to the XSD lexical forms; DTO and `OrderData` date
+      properties are `?DateTimeImmutable`, storage keeps the MySQL lexical
+      forms (`Y-m-d`, `Y-m-d H:i:s`) via
+      `OrderContract::normalizeValue()`. Unit tests for the converters and
+      updated DTO tests; functional tests assert the response lexical
+      forms. Verify: lint + full test run green.
+
+- [x] 12. **Usual asserts on the DTOs.** Revision: the shared
+      `OrderContract` callback rule set is replaced by per-property Symfony
+      validator constraints on both request DTOs (`NotNull` on required /
+      non-nullable columns, `Length`, `Range` — standard messages, faulted
+      as "propertypath: message"; update completeness stays with the XSD
+      gate). `OrderContract::FIELDS` is removed: `toRow()`/`toPatch()` map
+      the DTO properties directly (the trimmed `OrderContract` keeps the
+      stored-format mapping and server-managed column names; `toPatch()`
+      excludes `id`), and the repository whitelist becomes `array_keys()`
+      with an identifier-pattern guard. `OrderSoapTypes` gains an
+      `xsd:double` typemap entry: numeric lexical forms decode to float,
+      INF/-INF/NaN decode to null (like `xsi:nil`), responses serialize
+      back to the XSD lexical forms. Unit, typemap and functional tests
+      rewritten. Verify: lint + full test run green.

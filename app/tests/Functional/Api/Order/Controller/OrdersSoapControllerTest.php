@@ -40,6 +40,30 @@ final class OrdersSoapControllerTest extends WebTestCase
         self::assertSame(['CreateOrder', 'UpdateOrder'], $operations);
     }
 
+    public function testWsdlAdvertisesBothSoapVersions(): void
+    {
+        $client = self::createClient();
+
+        $client->request('GET', '/api/orders/soap?wsdl');
+
+        $body = (string) $client->getResponse()->getContent();
+        $wsdl = simplexml_load_string($body);
+        self::assertNotFalse($wsdl);
+        $wsdl->registerXPathNamespace('w', 'http://schemas.xmlsoap.org/wsdl/');
+        $wsdl->registerXPathNamespace('s11', 'http://schemas.xmlsoap.org/wsdl/soap/');
+        $wsdl->registerXPathNamespace('s12', 'http://schemas.xmlsoap.org/wsdl/soap12/');
+
+        $bindings = [];
+        foreach ($wsdl->xpath('//w:binding') ?: [] as $binding) {
+            self::assertInstanceOf(\SimpleXMLElement::class, $binding);
+            $soap11 = count($binding->children('http://schemas.xmlsoap.org/wsdl/soap/'));
+            $soap12 = count($binding->children('http://schemas.xmlsoap.org/wsdl/soap12/'));
+            $bindings[] = 0 === $soap11 ? (0 === $soap12 ? null : 'soap12') : 'soap11';
+        }
+        self::assertSame(['soap11', 'soap12'], $bindings, 'The WSDL must advertise a SOAP 1.1 and a SOAP 1.2 binding.');
+        self::assertCount(2, $wsdl->xpath('//w:service/w:port') ?: [], 'One port per SOAP version.');
+    }
+
     public function testGetWithoutWsdlParameterIsNotFound(): void
     {
         $client = self::createClient();

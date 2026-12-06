@@ -5,14 +5,23 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Api\Order\Soap\Dto;
 
 use App\Api\Order\Soap\Dto\CreateOrderRequest;
+use App\Api\Order\Soap\Value\StringableDateImmutable;
+use App\Api\Order\Soap\Value\StringableDateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Contract rule set for the CreateOrder operation: mandatory fields, every
- * type rule (integer ranges, decimal/numeric, string lengths, date and
- * date-time lexical formats) and violation collection without fail-fast.
+ * Validator constraints on the CreateOrder DTO: mandatory fields (NotNull —
+ * the decoder leaves them uninitialized when the element is missing, which
+ * the validator reads as null), integer column ranges and varchar length
+ * limits, violation collection without fail-fast. Lexical garbage in typed
+ * elements (letters in xsd:int, malformed date lexemes etc.) never reaches
+ * the DTO: the XSD schema gate rejects the request before decoding. Numeric
+ * and date properties carry no constraint — the typed properties and the
+ * typemap decode guarantee their shapes (the typemap decodes the
+ * non-finite xsd:double forms INF/-INF/NaN to null, covered by the
+ * functional and typemap tests).
  */
 final class CreateOrderRequestTest extends TestCase
 {
@@ -35,16 +44,16 @@ final class CreateOrderRequestTest extends TestCase
     public function testAllFieldsValidYieldNoViolations(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = '42';
+        $request->user_id = 42;
         $request->number = 'A-10';
-        $request->status = '2147483647';
+        $request->status = 2147483647;
         $request->email = 'client@example.com';
-        $request->delivery = '12.5';
-        $request->delivery_time_min = '2024-01-31';
-        $request->pay_date_execution = '2024-01-31T10:20:30';
+        $request->delivery = 12.5;
+        $request->delivery_time_min = new StringableDateImmutable('2024-01-31');
+        $request->pay_date_execution = new StringableDateTimeImmutable('2024-01-31T10:20:30');
         $request->warehouse_data = str_repeat('x', 2000);
-        $request->address_equal = '-128';
-        $request->payment_euro = '127';
+        $request->address_equal = -128;
+        $request->payment_euro = 127;
 
         $violations = $this->validator->validate($request);
 
@@ -56,25 +65,14 @@ final class CreateOrderRequestTest extends TestCase
         $request = new CreateOrderRequest();
         $request->hash = 'h';
         $request->token = 't';
-        $request->pay_type = '1';
+        $request->pay_type = 1;
         $request->locale = 'en';
 
         $violations = $this->validator->validate($request);
 
         self::assertCount(1, $violations);
         self::assertSame('name', $violations->get(0)->getPropertyPath());
-        self::assertSame('Field "name" is required.', $violations->get(0)->getMessage());
-    }
-
-    public function testNullMandatoryFieldIsReported(): void
-    {
-        $request = $this->mandatoryRequest();
-        $request->token = null;
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(1, $violations);
-        self::assertSame('token', $violations->get(0)->getPropertyPath());
+        self::assertSame('This value should not be null.', $violations->get(0)->getMessage());
     }
 
     public function testAllMandatoryFieldsMissingAreReportedTogether(): void
@@ -90,37 +88,25 @@ final class CreateOrderRequestTest extends TestCase
         self::assertSame(['hash', 'locale', 'name', 'pay_type', 'token'], $paths);
     }
 
-    public function testIntegerTypeRuleRejectsGarbage(): void
+    public function testIntegerRangeIsEnforced(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = 'abc';
+        $request->user_id = 2147483648;
 
         $violations = $this->validator->validate($request);
 
-        self::assertSame('Field "user_id" must be an integer between -2147483648 and 2147483647.', (string) $violations->get(0)->getMessage());
-    }
-
-    public function testIntegerTypeRuleRejectsDecimalsAndEmptyStrings(): void
-    {
-        $request = $this->mandatoryRequest();
-        $request->user_id = '1.5';
-        $request->status = '';
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(2, $violations);
-        self::assertSame(['user_id', 'status'], [$violations->get(0)->getPropertyPath(), $violations->get(1)->getPropertyPath()]);
+        self::assertSame('This value should be between -2147483648 and 2147483647.', (string) $violations->get(0)->getMessage());
     }
 
     public function testIntegerRangeBoundaries(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = '-2147483648';
-        $request->status = '2147483647';
-        $request->discount = '-32768';
-        $request->pay_type = '32767';
-        $request->address_equal = '-128';
-        $request->payment_euro = '127';
+        $request->user_id = -2147483648;
+        $request->status = 2147483647;
+        $request->discount = -32768;
+        $request->delivery_type = 32767;
+        $request->address_equal = -128;
+        $request->payment_euro = 127;
 
         self::assertCount(0, $this->validator->validate($request));
     }
@@ -128,9 +114,9 @@ final class CreateOrderRequestTest extends TestCase
     public function testIntegerRangeOverflowIsReported(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = '2147483648';
-        $request->discount = '-32769';
-        $request->address_equal = '128';
+        $request->user_id = 2147483648;
+        $request->discount = -32769;
+        $request->address_equal = 128;
 
         $violations = $this->validator->validate($request);
 
@@ -141,10 +127,10 @@ final class CreateOrderRequestTest extends TestCase
         );
     }
 
-    public function testNegativeIntegerLexemeIsValid(): void
+    public function testNegativeIntegersAreValid(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = '-42';
+        $request->user_id = -42;
 
         self::assertCount(0, $this->validator->validate($request));
     }
@@ -152,21 +138,12 @@ final class CreateOrderRequestTest extends TestCase
     public function testDoubleTypeRule(): void
     {
         $request = $this->mandatoryRequest();
-        $request->delivery = '1.5';
-        $request->cur_rate = '1';
-        $request->weight_gross = '-.5';
-        $request->delivery_price_euro = '.5e3';
+        $request->delivery = 1.5;
+        $request->cur_rate = 1.0;
+        $request->weight_gross = -0.5;
+        $request->delivery_price_euro = 500.0;
 
         self::assertCount(0, $this->validator->validate($request));
-
-        $request->delivery = 'abc';
-        $request->cur_rate = '1,5';
-        $request->weight_gross = '';
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(3, $violations);
-        self::assertSame('Field "delivery" must be a number.', (string) $violations->get(0)->getMessage());
     }
 
     public function testStringLengthRule(): void
@@ -182,8 +159,8 @@ final class CreateOrderRequestTest extends TestCase
         $violations = $this->validator->validate($request);
 
         self::assertCount(2, $violations);
-        self::assertSame('Field "hash" must be a string of at most 32 characters.', (string) $violations->get(0)->getMessage());
-        self::assertSame('Field "locale" must be a string of at most 5 characters.', (string) $violations->get(1)->getMessage());
+        self::assertSame('This value is too long. It should have 32 characters or less.', (string) $violations->get(0)->getMessage());
+        self::assertSame('This value is too long. It should have 5 characters or less.', (string) $violations->get(1)->getMessage());
     }
 
     public function testStringLengthCountsCharactersNotBytes(): void
@@ -198,71 +175,27 @@ final class CreateOrderRequestTest extends TestCase
         self::assertCount(1, $this->validator->validate($request));
     }
 
-    public function testDateTypeRule(): void
+    public function testDateFieldsCarryNoConstraint(): void
     {
         $request = $this->mandatoryRequest();
-        $request->delivery_time_min = '2024-01-31';
-        $request->full_payment_date = '2024-02-29';
+        $request->delivery_time_min = new StringableDateImmutable('2024-01-31');
+        $request->pay_date_execution = new StringableDateTimeImmutable('2024-01-31 10:20:30.1234567');
+        $request->full_payment_date = new StringableDateImmutable('2024-02-29');
 
         self::assertCount(0, $this->validator->validate($request));
-
-        $request->delivery_time_min = '2024-02-30';
-        $request->full_payment_date = '2024-13-01';
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(2, $violations);
-        self::assertSame('Field "delivery_time_min" must be a date in YYYY-MM-DD format.', (string) $violations->get(0)->getMessage());
-    }
-
-    public function testDateTypeRuleRejectsNonDateLexemes(): void
-    {
-        $request = $this->mandatoryRequest();
-        $request->delivery_time_min = '31.01.2024';
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(1, $violations);
-    }
-
-    public function testDateTimeTypeRule(): void
-    {
-        $request = $this->mandatoryRequest();
-        $request->pay_date_execution = '2024-01-31 10:20:30';
-        $request->ship_date = '2024-01-31T10:20:30';
-        $request->cancel_date = '2024-01-31T10:20:30.500';
-
-        self::assertCount(0, $this->validator->validate($request));
-
-        $request->pay_date_execution = '2024-01-31 24:00:00';
-        $request->ship_date = '2024-01-31 10:20';
-        $request->cancel_date = '2024-04-31 00:00:00';
-
-        $violations = $this->validator->validate($request);
-
-        self::assertCount(3, $violations);
-        self::assertSame('Field "pay_date_execution" must be a date-time in YYYY-MM-DD HH:MM:SS format.', (string) $violations->get(0)->getMessage());
-    }
-
-    public function testDateTimeFractionTooLongIsRejected(): void
-    {
-        $request = $this->mandatoryRequest();
-        $request->pay_date_execution = '2024-01-31 10:20:30.1234567';
-
-        self::assertCount(1, $this->validator->validate($request));
     }
 
     public function testViolationsAreCollectedWithoutFailFast(): void
     {
         $request = $this->mandatoryRequest();
-        $request->user_id = 'abc';
+        $request->user_id = 2147483648;
         $request->email = str_repeat('a', 101);
-        $request->delivery_time_min = 'not-a-date';
+        $request->discount = -32769;
 
         $violations = $this->validator->validate($request);
 
         self::assertCount(3, $violations);
-        self::assertSame(['user_id', 'email', 'delivery_time_min'], array_map(
+        self::assertSame(['user_id', 'email', 'discount'], array_map(
             static fn ($violation) => $violation->getPropertyPath(),
             iterator_to_array($violations),
         ));
@@ -283,15 +216,19 @@ final class CreateOrderRequestTest extends TestCase
         ], $row);
     }
 
-    public function testRowNormalizesDateTimeLexicalForms(): void
+    public function testRowNormalizesTypedValuesToStoredLexicalForms(): void
     {
         $request = $this->mandatoryRequest();
-        $request->pay_date_execution = '2024-01-31T10:20:30';
-        $request->ship_date = '2024-01-31 10:20:30.500';
-        $request->delivery_time_min = '2024-01-31';
+        $request->user_id = 42;
+        $request->delivery = 9.5;
+        $request->pay_date_execution = new StringableDateTimeImmutable('2024-01-31T10:20:30');
+        $request->ship_date = new StringableDateTimeImmutable('2024-01-31 10:20:30.500');
+        $request->delivery_time_min = new StringableDateImmutable('2024-01-31');
 
         $row = $request->toRow();
 
+        self::assertSame('42', $row['user_id']);
+        self::assertSame('9.5', $row['delivery']);
         self::assertSame('2024-01-31 10:20:30', $row['pay_date_execution']);
         self::assertSame('2024-01-31 10:20:30', $row['ship_date']);
         self::assertSame('2024-01-31', $row['delivery_time_min']);
@@ -302,7 +239,7 @@ final class CreateOrderRequestTest extends TestCase
         $request = new CreateOrderRequest();
         $request->hash = 'h';
         $request->token = 't';
-        $request->pay_type = '1';
+        $request->pay_type = 1;
         $request->locale = 'en';
         $request->name = 'n';
 
