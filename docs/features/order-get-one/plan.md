@@ -10,10 +10,10 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
       Found → `JsonResponse` with the raw row (flat, column names verbatim, DBAL natives encode as-is).
       Not found → `JsonResponse(['error' => 'Order {id} not found.'], 404)` matching the existing `{"error": ...}` contract.
       Verify: functional test step 3 returns 200 for a real id; `bin/composer lint:check` clean.
-- [ ] 2. Functional test: create `app/tests/Functional/Api/Order/Controller/OrderGetControllerTest.php` (WebTestCase, read-only against the real DB like `OrdersGroupedControllerTest`):
+- [x] 2. Functional test: create `app/tests/Functional/Api/Order/Controller/OrderGetControllerTest.php` (WebTestCase, read-only against the real DB like `OrdersGroupedControllerTest`):
       pick an existing id via a ground-truth `SELECT id FROM orders ... LIMIT 1`, fetch the full row on the same connection, assert 200 + `application/json` + exact JSON equality with the ground-truth row (asserts *all* fields, verbatim names/values).
       Verify: `bin/phpunit` passes.
-- [ ] 3. Error-path tests in the same test class:
+- [x] 3. Error-path tests in the same test class:
       - missing id (e.g. max-int + 1) → 404 with non-empty `error` JSON key;
       - non-integer id `/api/orders/abc` → 404;
       - huge digit id (overflows int) → 404;
