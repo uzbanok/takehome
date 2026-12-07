@@ -34,7 +34,7 @@ Checklist — each task is independently verifiable (test/build).
       fault does not store, backend failure degrades, wait-timeout
       surfaces the exception. Verify: `bin/phpunit --filter Idempotency` green.
 
-- [ ] 5. **Handler integration (CreateOrder only).** `OrderSoapHandler::CreateOrder`
+- [x] 5. **Handler integration (CreateOrder only).** `OrderSoapHandler::CreateOrder`
       delegates to the idempotency service (fingerprint → replay or
       fresh create incl. search-index sync); `UpdateOrder` untouched.
       Unit tests updated: handler returns replayed response on duplicate,

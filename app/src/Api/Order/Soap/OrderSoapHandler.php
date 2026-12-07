@@ -13,6 +13,7 @@ use App\Api\Order\Soap\Dto\UpdateOrderRequest;
 use App\Api\Order\Soap\Dto\UpdateOrderResponse;
 use App\Api\Order\Soap\Exception\ClientSoapFault;
 use App\Api\Order\Soap\Exception\ServerSoapFault;
+use App\Api\Order\Soap\Idempotency\CreateOrderIdempotency;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -21,10 +22,12 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  * returns the resulting stored order. After every successful write the
  * stored row is pushed into the Manticore search index (best-effort sync —
  * see OrderSearchIndexer; sync failures never affect the response).
- * Violations and a missing order raise a ClientSoapFault, database failures
- * a ServerSoapFault — both SoapFault exceptions, which propagate out of
- * SoapServer::handle() so the controller can render the fault envelope and
- * map the fault code to the HTTP status.
+ * CreateOrder runs behind short-window idempotency (CreateOrderIdempotency):
+ * identical payloads within the TTL replay the original response instead of
+ * inserting a second row. Violations and a missing order raise a
+ * ClientSoapFault, database failures a ServerSoapFault — both SoapFault
+ * exceptions, which propagate out of SoapServer::handle() so the controller
+ * can render the fault envelope and map the fault code to the HTTP status.
  */
 final class OrderSoapHandler
 {
@@ -34,6 +37,7 @@ final class OrderSoapHandler
         private readonly ValidatorInterface $validator,
         private readonly OrdersRepository $repository,
         private readonly OrderSearchIndexer $searchIndexer,
+        private readonly CreateOrderIdempotency $idempotency,
     ) {
     }
 
@@ -41,15 +45,20 @@ final class OrderSoapHandler
     {
         $this->assertValid($request);
 
-        try {
-            $stored = $this->repository->insert($request->toRow());
-        } catch (\Throwable) {
-            throw new ServerSoapFault();
-        }
+        return $this->idempotency->execute(
+            $request,
+            function (CreateOrderRequest $request): CreateOrderResponse {
+                try {
+                    $stored = $this->repository->insert($request->toRow());
+                } catch (\Throwable) {
+                    throw new ServerSoapFault();
+                }
 
-        $this->searchIndexer->index($stored);
+                $this->searchIndexer->index($stored);
 
-        return new CreateOrderResponse(OrderData::fromRow($stored));
+                return new CreateOrderResponse(OrderData::fromRow($stored));
+            },
+        );
     }
 
     public function UpdateOrder(UpdateOrderRequest $request): UpdateOrderResponse
