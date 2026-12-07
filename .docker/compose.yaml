@@ -28,5 +28,14 @@ services:
     depends_on:
       - php
 
+  # Manticore Search backs the orders full-text search. Only the HTTP port
+  # (9308) is published to the host, and only by the dev/prod overrides; the
+  # SQL (9306) and binary (9312) ports stay internal to the Compose network.
+  manticore:
+    image: manticoresearch/manticore:32.1.3
+    volumes:
+      - manticore_data:/var/lib/manticore
+
 volumes:
   composer_cache:
+  manticore_data:
