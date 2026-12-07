@@ -33,8 +33,10 @@ interface ManticoreClientInterface
     /**
      * Replaces the given order rows in batches; every row carries its "id"
      * plus column values, and only the indexed full-text fields are stored.
+     * Rows may stream (a generator): only the current batch is held in
+     * memory.
      *
-     * @param list<array<string, int|float|string|null>> $rows
+     * @param iterable<array<string, int|float|string|null>> $rows
      */
-    public function replace(string $table, array $rows): void;
+    public function replace(string $table, iterable $rows): void;
 }

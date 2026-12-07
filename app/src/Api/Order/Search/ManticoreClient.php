@@ -119,31 +119,49 @@ final readonly class ManticoreClient implements ManticoreClientInterface
         return true;
     }
 
-    public function replace(string $table, array $rows): void
+    public function replace(string $table, iterable $rows): void
     {
         $this->assertIdentifier($table);
 
-        foreach (array_chunk($rows, self::BATCH_SIZE) as $batch) {
-            $lines = [];
-            foreach ($batch as $row) {
-                \assert(\array_key_exists('id', $row));
-                $doc = [];
-                foreach (self::SEARCH_FIELDS as $field) {
-                    $doc[$field] = (string) ($row[$field] ?? '');
-                }
-                $lines[] = json_encode([
-                    'replace' => ['table' => $table, 'id' => (int) $row['id'], 'doc' => $doc],
-                ]);
+        $batch = [];
+        foreach ($rows as $row) {
+            \assert(\array_key_exists('id', $row));
+            $batch[] = $row;
+            if (self::BATCH_SIZE === \count($batch)) {
+                $this->replaceBatch($table, $batch);
+                $batch = [];
             }
+        }
 
-            $payload = $this->request('/bulk', [
-                'headers' => ['Content-Type' => 'application/x-ndjson'],
-                'body' => implode("\n", $lines),
+        if ([] !== $batch) {
+            $this->replaceBatch($table, $batch);
+        }
+    }
+
+    /**
+     * @param list<array<string, int|float|string|null>> $batch
+     */
+    private function replaceBatch(string $table, array $batch): void
+    {
+        $lines = [];
+        foreach ($batch as $row) {
+            \assert(\array_key_exists('id', $row));
+            $doc = [];
+            foreach (self::SEARCH_FIELDS as $field) {
+                $doc[$field] = (string) ($row[$field] ?? '');
+            }
+            $lines[] = json_encode([
+                'replace' => ['table' => $table, 'id' => (int) $row['id'], 'doc' => $doc],
             ]);
+        }
 
-            if (!empty($payload['errors'])) {
-                throw new \RuntimeException(sprintf('Manticore bulk replace into "%s" failed: %s', $table, (string) ($payload['error'] ?? 'unknown error')));
-            }
+        $payload = $this->request('/bulk', [
+            'headers' => ['Content-Type' => 'application/x-ndjson'],
+            'body' => implode("\n", $lines),
+        ]);
+
+        if (!empty($payload['errors'])) {
+            throw new \RuntimeException(sprintf('Manticore bulk replace into "%s" failed: %s', $table, (string) ($payload['error'] ?? 'unknown error')));
         }
     }
 

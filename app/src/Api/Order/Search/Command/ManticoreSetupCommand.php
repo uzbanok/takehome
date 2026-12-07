@@ -65,11 +65,21 @@ final class ManticoreSetupCommand extends Command
             return Command::SUCCESS;
         }
 
-        $rows = $this->connection->fetchAllAssociative(sprintf('SELECT * FROM `%s`', $this->ordersTable));
+        // Stream rows: the orders table can be far larger than the PHP
+        // memory limit, so only the client's current batch is held at once.
+        $result = $this->connection->executeQuery(sprintf('SELECT * FROM `%s`', $this->ordersTable));
+        $rows = (function () use ($result, &$counted): \Generator {
+            foreach ($result->iterateAssociative() as $row) {
+                ++$counted;
+                yield $row;
+            }
+        })();
+        $counted = 0;
+
         $this->manticore->replace($this->manticoreTable, $rows);
         $output->writeln(sprintf(
             'Re-indexed %d orders into Manticore table "%s" (count %d, max id %d).',
-            \count($rows),
+            $counted,
             $this->manticoreTable,
             $ordersStats['count'],
             $ordersStats['maxId'],

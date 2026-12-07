@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Api\Order\Search\Command;
 use App\Api\Order\Search\Command\ManticoreSetupCommand;
 use App\Api\Order\Search\ManticoreClientInterface;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Result;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -163,8 +164,8 @@ final class ManticoreSetupCommandTest extends TestCase
         $manticore->method('ensureTable')->willReturn($ensureTableCreated);
         $manticore->method('tableStats')->willReturn($manticoreStats);
         $manticore->method('replace')->willReturnCallback(
-            function (string $table, array $rows) use (&$replaced): void {
-                $replaced[] = $rows;
+            function (string $table, iterable $rows) use (&$replaced): void {
+                $replaced[] = \is_array($rows) ? $rows : iterator_to_array($rows);
             },
         );
 
@@ -188,8 +189,13 @@ final class ManticoreSetupCommandTest extends TestCase
         $connection->method('fetchAssociative')->willReturnMap([
             [self::ORDERS_SQL, [], [], ['cnt' => $stats['count'], 'max_id' => $stats['maxId']]],
         ]);
-        $connection->method('fetchAllAssociative')->willReturnMap([
-            [self::ROWS_SQL, [], [], $rows],
+
+        $result = self::createStub(Result::class);
+        $result->method('iterateAssociative')->willReturnCallback(
+            static fn (): \Generator => yield from $rows,
+        );
+        $connection->method('executeQuery')->willReturnMap([
+            [self::ROWS_SQL, [], [], $result],
         ]);
 
         return $connection;
