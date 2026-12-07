@@ -15,7 +15,7 @@ Checklist — each task is independently verifiable (test/build).
       constructor argument. Verify: `bin/sf debug:container` shows the
       wired service with ttl 5 and warmup passes.
 
-- [ ] 3. **Fingerprinter.** `Soap/Idempotency/CreateOrderFingerprinter`:
+- [x] 3. **Fingerprinter.** `Soap/Idempotency/CreateOrderFingerprinter`:
       canonicalize a validated `CreateOrderRequest` into a normalized
       field map (stable key order, normalized scalar values) and return
       the SHA-256 hex hash. Unit tests: same data → same hash;
