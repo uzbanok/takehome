@@ -18,6 +18,7 @@ final readonly class OrdersSearchRequest
 {
     public function __construct(
         #[Assert\NotBlank(message: 'Parameter "q" is required and must not be empty.')]
+        #[Assert\Regex(pattern: '/\S/', message: 'Parameter "q" must contain non-whitespace characters.')]
         public string $q = '',
         #[Assert\Type('digit')]
         #[Assert\Range(min: 1, max: 100)]
