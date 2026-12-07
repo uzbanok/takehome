@@ -8,12 +8,19 @@ use App\Api\Order\Repository\OrdersRepository;
 use App\Api\Order\Search\CircuitBreaker\CircuitBreaker;
 use App\Api\Order\Search\ManticoreClientInterface;
 use App\Api\Order\Search\ManticoreUnavailable;
+use App\Api\Order\Soap\Dto\CreateOrderRequest;
+use App\Api\Order\Soap\Idempotency\CreateOrderFingerprinter;
+use App\Api\Order\Soap\Value\StringableDateImmutable;
 use App\Tests\Fixtures\OrdersTestSchema;
 use Doctrine\DBAL\Connection;
+use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * SOAP endpoint tests for POST /api/orders/soap. All requests run against a
@@ -69,6 +76,7 @@ final class OrdersSoapEndpointTest extends WebTestCase
         if (isset($this->connection)) {
             $this->connection->executeStatement('DROP TABLE IF EXISTS `'.self::TEST_TABLE.'`');
         }
+        $this->setTtl(5);
         $this->useDefaultTable();
         self::ensureKernelShutdown();
     }
@@ -303,6 +311,110 @@ final class OrdersSoapEndpointTest extends WebTestCase
         self::assertSame('new@example.com', $this->value($order, 'email'));
         self::assertSame($seeded['create_date'], $this->storedDateTime($this->value($order, 'create_date')), 'create_date is untouched by updates.');
         self::assertSame(1, $this->rowCount(), 'No second row, no replay: repeated updates just update.');
+    }
+
+    public function testSamePayloadAfterTtlExpiryCreatesANewRow(): void
+    {
+        $client = $this->soapClient();
+        $fields = [
+            'hash' => 'exp',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Expiring order',
+            'delivery_time_min' => '2024-01-31',
+        ];
+        $envelope = $this->envelope('CreateOrderRequest', $fields);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        $this->assertNoFault($client->getResponse()->getContent());
+        $firstId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
+
+        // Age the cached response past the TTL instead of sleeping it out.
+        $pool = self::getContainer()->get('app.create_order_idempotency.cache');
+        \assert($pool instanceof CacheItemPoolInterface);
+        $item = $pool->getItem((new CreateOrderFingerprinter())->fingerprint($this->idempotencyDto($fields)));
+        self::assertTrue($item->isHit(), 'The first create cached its response.');
+        $item->expiresAfter(-1);
+        $pool->save($item);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        $this->assertNoFault($client->getResponse()->getContent(), 'After the TTL the payload is treated as a fresh create.');
+        $secondId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
+
+        self::assertGreaterThan($firstId, $secondId, 'A new row with a new id is inserted.');
+        self::assertSame(2, $this->rowCount());
+        self::assertCount(2, $this->manticore->replaced, 'The fresh create syncs the index again.');
+    }
+
+    public function testConcurrentDuplicateGivesUpWithRetryableServerFault(): void
+    {
+        $this->setTtl(1);
+        $client = $this->soapClient();
+        $fields = [
+            'hash' => 'conc',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Contended order',
+        ];
+        $envelope = $this->envelope('CreateOrderRequest', $fields);
+
+        // The first request is still in flight: the test holds its fingerprint
+        // lock, exactly like a slower twin request would.
+        $lockDir = (string) self::getContainer()->getParameter('kernel.cache_dir').'/lock';
+        $holder = (new LockFactory(new FlockStore($lockDir)))->createLock('create_order_idempotency_'.(new CreateOrderFingerprinter())->fingerprint($this->idempotencyDto($fields)), 1);
+        self::assertTrue($holder->acquire(false), 'The test acquired the fingerprint lock.');
+
+        $started = microtime(true);
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        $elapsed = microtime(true) - $started;
+
+        self::assertResponseStatusCodeSame(500, 'A duplicate that waits past the TTL fails with a server fault.');
+        [$code, $message] = $this->assertFault($client->getResponse()->getContent());
+        self::assertSame('Server', $code);
+        self::assertSame('Duplicate order creation is already in progress, please retry shortly.', $message);
+        self::assertSame(0, $this->rowCount(), 'The waiting request inserts nothing.');
+        self::assertGreaterThanOrEqual(0.9, $elapsed, 'The duplicate waits for the TTL (the lock wait timeout).');
+        self::assertLessThan(4.0, $elapsed, 'The duplicate gives up right after the TTL.');
+
+        // Once the in-flight request is done, the retry is processed normally.
+        $holder->release();
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertSame(1, $this->rowCount());
+    }
+
+    public function testBrokenIdempotencyBackendDegradesToPlainProcessing(): void
+    {
+        // Lock backend with a directory that breaks after construction: every
+        // acquire fails with a storage error. Cache backend that fails on
+        // every read and write. Both are swapped in at boot (before the lazy
+        // SOAP stack resolves them).
+        $lockDir = sys_get_temp_dir().'/broken-idempotency-lock-'.uniqid('', true);
+        mkdir($lockDir, 0o777, true);
+        $brokenLockFactory = new LockFactory(new FlockStore($lockDir));
+        rmdir($lockDir);
+
+        $client = $this->soapClient(new BrokenIdempotencyPool(), $brokenLockFactory);
+
+        $envelope = $this->envelope('CreateOrderRequest', [
+            'hash' => 'brk',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Degraded order',
+        ]);
+
+        foreach ([0, 1] as $attempt) {
+            $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+            self::assertResponseStatusCodeSame(200, 'A backend failure never affects the response.');
+            $this->assertNoFault($client->getResponse()->getContent());
+            self::assertSame('Degraded order', $this->value($this->orderElement($client->getResponse()->getContent()), 'name'));
+            self::assertSame($attempt + 1, $this->rowCount(), 'Without a usable backend every request creates.');
+        }
+
+        self::assertSame(2, $this->rowCount(), 'Degraded mode performs no dedup.');
     }
 
     public function testCreateOrderMissingMandatoryFieldYieldsClientFaultWithoutInsert(): void
@@ -810,10 +922,16 @@ final class OrdersSoapEndpointTest extends WebTestCase
      * sync path fully observable and off the real Manticore. The kernel must
      * not reboot between requests or the overrides would be lost; the SOAP
      * stack is wired lazily, so the overrides must be in place before the
-     * first request.
+     * first request. The idempotency pool is cleared per test (its
+     * filesystem cache dir survives across kernel boots); tests that need a
+     * broken idempotency backend pass replacement instances here — after
+     * boot, the named services are already initialized and cannot be
+     * replaced.
      */
-    private function soapClient(): KernelBrowser
-    {
+    private function soapClient(
+        ?CacheItemPoolInterface $idempotencyPool = null,
+        ?LockFactory $idempotencyLockFactory = null,
+    ): KernelBrowser {
         $this->useTestTable();
         $client = self::createClient();
         $client->disableReboot();
@@ -825,13 +943,57 @@ final class OrdersSoapEndpointTest extends WebTestCase
         self::getContainer()->set(ManticoreClientInterface::class, $this->manticore);
         self::getContainer()->set(CircuitBreaker::class, new CircuitBreaker($this->breakerPool, 3, 30));
 
-        // The idempotency pool persists on disk across kernel boots; clear it
-        // so tests never replay entries left by a previous test.
-        $idempotencyPool = self::getContainer()->get('app.create_order_idempotency.cache');
-        \assert($idempotencyPool instanceof CacheItemPoolInterface);
-        $idempotencyPool->clear();
+        if (null !== $idempotencyPool) {
+            self::getContainer()->set('app.create_order_idempotency.cache', $idempotencyPool);
+        } else {
+            // The idempotency pool persists on disk across kernel boots; clear
+            // it so tests never replay entries left by a previous test.
+            $idempotencyCache = self::getContainer()->get('app.create_order_idempotency.cache');
+            \assert($idempotencyCache instanceof CacheItemPoolInterface);
+            $idempotencyCache->clear();
+        }
+
+        if (null !== $idempotencyLockFactory) {
+            self::getContainer()->set('app.create_order_idempotency.lock_factory', $idempotencyLockFactory);
+        }
 
         return $client;
+    }
+
+    /**
+     * Overrides IDEMPOTENCY_TTL for the next kernel boot (env vars are
+     * resolved at runtime, so this must happen before createClient); tearDown
+     * restores the default.
+     */
+    private function setTtl(int $ttl): void
+    {
+        putenv('IDEMPOTENCY_TTL='.$ttl);
+        $_ENV['IDEMPOTENCY_TTL'] = (string) $ttl;
+        $_SERVER['IDEMPOTENCY_TTL'] = (string) $ttl;
+    }
+
+    /**
+     * The decoded CreateOrder DTO the SOAP stack would build from the given
+     * request fields, for computing the fingerprint a payload maps to.
+     *
+     * @param array<string, string|null> $fields
+     */
+    private function idempotencyDto(array $fields): CreateOrderRequest
+    {
+        $request = new CreateOrderRequest();
+        $request->hash = (string) $fields['hash'];
+        $request->token = (string) $fields['token'];
+        $request->pay_type = (int) $fields['pay_type'];
+        $request->locale = (string) $fields['locale'];
+        $request->name = (string) $fields['name'];
+        if (isset($fields['email'])) {
+            $request->email = (string) $fields['email'];
+        }
+        if (isset($fields['delivery_time_min'])) {
+            $request->delivery_time_min = new StringableDateImmutable((string) $fields['delivery_time_min']);
+        }
+
+        return $request;
     }
 
     /**
@@ -1099,6 +1261,62 @@ final class RecordingClient implements ManticoreClientInterface
     }
 
     public function clearTable(string $table): void
+    {
+    }
+}
+
+/**
+ * A cache backend that fails on every read and write — the degraded
+ * idempotency scenario (the SOAP response must never be affected).
+ */
+final class BrokenIdempotencyPool implements CacheItemPoolInterface, ResetInterface
+{
+    public function getItem(string $key): CacheItemInterface
+    {
+        throw new \RuntimeException('cache storage is broken');
+    }
+
+    public function getItems(array $keys = []): iterable
+    {
+        throw new \RuntimeException('cache storage is broken');
+    }
+
+    public function hasItem(string $key): bool
+    {
+        return false;
+    }
+
+    public function clear(): bool
+    {
+        return false;
+    }
+
+    public function deleteItem(string $key): bool
+    {
+        return false;
+    }
+
+    public function deleteItems(array $keys): bool
+    {
+        return false;
+    }
+
+    public function save(CacheItemInterface $item): bool
+    {
+        throw new \RuntimeException('cache storage is broken');
+    }
+
+    public function saveDeferred(CacheItemInterface $item): bool
+    {
+        return false;
+    }
+
+    public function commit(): bool
+    {
+        return false;
+    }
+
+    public function reset(): void
     {
     }
 }

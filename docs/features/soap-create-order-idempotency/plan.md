@@ -47,7 +47,7 @@ Checklist — each task is independently verifiable (test/build).
       data, single row in the test table; differing payload → second row;
       `UpdateOrder` repeated → behaves as before. Verify: `bin/phpunit` green.
 
-- [ ] 7. **TTL expiry + degraded-mode tests.** Functional/unit: advance
+- [x] 7. **TTL expiry + degraded-mode tests.** Functional/unit: advance
       past the TTL (clock/adapter `defaultLifetime` or manually expiring
       entry) → same payload creates a new row; simulate backend failure
       (broken adapter/lock dir) → request succeeds without dedup.
