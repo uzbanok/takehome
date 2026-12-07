@@ -29,6 +29,8 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 3, 'maxId' => 9],
             dbRows: $rows,
             replaced: $replaced,
+            cleared: $cleared,
+            settledStats: ['count' => 3, 'maxId' => 9],
         );
 
         $tester = new CommandTester($command);
@@ -38,6 +40,7 @@ final class ManticoreSetupCommandTest extends TestCase
         self::assertStringContainsString('Created Manticore table "orders".', $tester->getDisplay());
         self::assertStringContainsString('Re-indexed 3 orders', $tester->getDisplay());
         self::assertSame([$rows], $replaced);
+        self::assertSame([], $cleared, 'A freshly created table holds no stale documents.');
     }
 
     public function testEmptyTableWithEmptyOrdersIsSkipped(): void
@@ -48,6 +51,7 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 0, 'maxId' => 0],
             dbRows: [],
             replaced: $replaced,
+            cleared: $cleared,
         );
 
         $tester = new CommandTester($command);
@@ -56,9 +60,10 @@ final class ManticoreSetupCommandTest extends TestCase
         self::assertSame(0, $statusCode);
         self::assertStringContainsString('Skipped re-index', $tester->getDisplay());
         self::assertSame([], $replaced, 'Nothing to index must not push any batch.');
+        self::assertSame([], $cleared);
     }
 
-    public function testCountMismatchTriggersFullReindex(): void
+    public function testCountMismatchTriggersClearAndFullReindex(): void
     {
         $rows = $this->rows(3);
         $command = $this->command(
@@ -67,14 +72,18 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 3, 'maxId' => 9],
             dbRows: $rows,
             replaced: $replaced,
+            cleared: $cleared,
+            settledStats: ['count' => 3, 'maxId' => 9],
         );
 
         $tester = new CommandTester($command);
 
         self::assertSame(0, $tester->execute([]));
+        self::assertStringContainsString('Cleared Manticore table "orders" for a full re-index.', $tester->getDisplay());
         self::assertStringContainsString('Re-indexed 3 orders', $tester->getDisplay());
         self::assertStringNotContainsString('Skipped', $tester->getDisplay());
         self::assertSame([$rows], $replaced);
+        self::assertSame(['orders'], $cleared);
     }
 
     public function testMaxIdMismatchWithMatchingCountTriggersFullReindex(): void
@@ -86,6 +95,8 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 3, 'maxId' => 9],
             dbRows: $rows,
             replaced: $replaced,
+            cleared: $cleared,
+            settledStats: ['count' => 3, 'maxId' => 9],
         );
 
         $tester = new CommandTester($command);
@@ -93,6 +104,7 @@ final class ManticoreSetupCommandTest extends TestCase
         self::assertSame(0, $tester->execute([]));
         self::assertStringContainsString('Re-indexed 3 orders', $tester->getDisplay());
         self::assertSame([$rows], $replaced);
+        self::assertSame(['orders'], $cleared);
     }
 
     public function testMatchingStatsAreANoOp(): void
@@ -103,6 +115,7 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 3, 'maxId' => 9],
             dbRows: $this->rows(3),
             replaced: $replaced,
+            cleared: $cleared,
         );
 
         $tester = new CommandTester($command);
@@ -112,6 +125,7 @@ final class ManticoreSetupCommandTest extends TestCase
         self::assertStringContainsString('Skipped re-index: Manticore table "orders" holds 3 documents (max id 9), matching 3 orders.', $tester->getDisplay());
         self::assertStringNotContainsString('Re-indexed', $tester->getDisplay());
         self::assertSame([], $replaced);
+        self::assertSame([], $cleared);
     }
 
     public function testVanishedTableAfterEnsureIsStillIndexed(): void
@@ -123,6 +137,8 @@ final class ManticoreSetupCommandTest extends TestCase
             dbStats: ['count' => 3, 'maxId' => 9],
             dbRows: $rows,
             replaced: $replaced,
+            cleared: $cleared,
+            settledStats: ['count' => 3, 'maxId' => 9],
         );
 
         $tester = new CommandTester($command);
@@ -130,6 +146,29 @@ final class ManticoreSetupCommandTest extends TestCase
         self::assertSame(0, $tester->execute([]));
         self::assertStringContainsString('Re-indexed 3 orders', $tester->getDisplay());
         self::assertSame([$rows], $replaced);
+        self::assertSame([], $cleared, 'A missing table must not be truncated.');
+    }
+
+    public function testUnsettledStatsAfterReindexEmitWarning(): void
+    {
+        $rows = $this->rows(3);
+        // settledStats left null: every verification read keeps reporting the
+        // stale stats, so the command must warn instead of claiming success.
+        $command = $this->command(
+            manticoreStats: ['count' => 2, 'maxId' => 9],
+            ensureTableCreated: false,
+            dbStats: ['count' => 3, 'maxId' => 9],
+            dbRows: $rows,
+            replaced: $replaced,
+            cleared: $cleared,
+        );
+
+        $tester = new CommandTester($command);
+        $statusCode = $tester->execute([]);
+
+        self::assertSame(0, $statusCode);
+        self::assertStringContainsString('Re-indexed 3 orders', $tester->getDisplay());
+        self::assertStringContainsString('run the command again', $tester->getDisplay());
     }
 
     public function testInvalidTableIdentifierIsRejected(): void
@@ -148,8 +187,11 @@ final class ManticoreSetupCommandTest extends TestCase
      * @param array{count: int, maxId: int}         $dbStats
      * @param list<array<string, int|string>>       $dbRows
      * @param list<list<array<string, int|string>>> $replaced
+     * @param list<string>                          $cleared
+     * @param array{count: int, maxId: int}|null    $settledStats   stats reported by every verification read (null: never settle)
      *
      * @param-out list<list<array<string, int|string>>> $replaced
+     * @param-out list<string>                          $cleared
      */
     private function command(
         ?array $manticoreStats,
@@ -157,15 +199,36 @@ final class ManticoreSetupCommandTest extends TestCase
         array $dbStats,
         array $dbRows,
         &$replaced,
+        &$cleared,
+        ?array $settledStats = null,
     ): ManticoreSetupCommand {
         $replaced = [];
+        $cleared = [];
 
         $manticore = self::createStub(ManticoreClientInterface::class);
         $manticore->method('ensureTable')->willReturn($ensureTableCreated);
-        $manticore->method('tableStats')->willReturn($manticoreStats);
+        // Read #1 drives the re-index decision; every later read verifies the
+        // re-index settled. Without settled stats the lag never resolves.
+        $decisionRead = true;
+        $manticore->method('tableStats')->willReturnCallback(
+            static function () use (&$decisionRead, $manticoreStats, $settledStats): ?array {
+                if ($decisionRead) {
+                    $decisionRead = false;
+
+                    return $manticoreStats;
+                }
+
+                return $settledStats ?? $manticoreStats;
+            },
+        );
         $manticore->method('replace')->willReturnCallback(
             function (string $table, iterable $rows) use (&$replaced): void {
                 $replaced[] = \is_array($rows) ? $rows : iterator_to_array($rows);
+            },
+        );
+        $manticore->method('clearTable')->willReturnCallback(
+            function (string $table) use (&$cleared): void {
+                $cleared[] = $table;
             },
         );
 

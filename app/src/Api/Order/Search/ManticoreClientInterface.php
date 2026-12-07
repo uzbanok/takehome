@@ -39,4 +39,11 @@ interface ManticoreClientInterface
      * @param iterable<array<string, int|float|string|null>> $rows
      */
     public function replace(string $table, iterable $rows): void;
+
+    /**
+     * Removes every document from the table. A full re-index needs this:
+     * replace alone never drops documents that vanished from the orders
+     * table, which would leave the document count permanently mismatched.
+     */
+    public function clearTable(string $table): void;
 }

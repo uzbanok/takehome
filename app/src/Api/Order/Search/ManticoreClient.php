@@ -165,6 +165,13 @@ final readonly class ManticoreClient implements ManticoreClientInterface
         }
     }
 
+    public function clearTable(string $table): void
+    {
+        $this->assertIdentifier($table);
+
+        $this->request('/sql?mode=raw', ['body' => sprintf('TRUNCATE TABLE `%s`', $table)]);
+    }
+
     /**
      * Splits the query on whitespace into escaped prefix terms (`term*`), so
      * one query string matches every indexed field with prefix semantics.

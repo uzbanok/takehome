@@ -65,6 +65,14 @@ final class ManticoreSetupCommand extends Command
             return Command::SUCCESS;
         }
 
+        // Replace never drops documents that vanished from the orders table,
+        // so a changed index is cleared before the full re-push; otherwise
+        // the counts would never converge back to a skip.
+        if (null !== $manticoreStats && $manticoreStats['count'] > 0) {
+            $this->manticore->clearTable($this->manticoreTable);
+            $output->writeln(sprintf('Cleared Manticore table "%s" for a full re-index.', $this->manticoreTable));
+        }
+
         // Stream rows: the orders table can be far larger than the PHP
         // memory limit, so only the client's current batch is held at once.
         $result = $this->connection->executeQuery(sprintf('SELECT * FROM `%s`', $this->ordersTable));
@@ -77,6 +85,22 @@ final class ManticoreSetupCommand extends Command
         $counted = 0;
 
         $this->manticore->replace($this->manticoreTable, $rows);
+
+        // Manticore's counters can lag its bulk acks for a moment after a
+        // large push; wait for the re-indexed document count to become
+        // visible before reporting, so the next run is a verified no-op.
+        $settled = false;
+        for ($waited = 0; $waited < 5; ++$waited) {
+            $stats = $this->manticore->tableStats($this->manticoreTable);
+            if (null !== $stats
+                && $stats['count'] === $ordersStats['count']
+                && $stats['maxId'] === $ordersStats['maxId']) {
+                $settled = true;
+                break;
+            }
+            sleep(1);
+        }
+
         $output->writeln(sprintf(
             'Re-indexed %d orders into Manticore table "%s" (count %d, max id %d).',
             $counted,
@@ -84,6 +108,10 @@ final class ManticoreSetupCommand extends Command
             $ordersStats['count'],
             $ordersStats['maxId'],
         ));
+
+        if (!$settled) {
+            $output->writeln('<comment>Warning: Manticore stats still differ after re-index; run the command again.</comment>');
+        }
 
         return Command::SUCCESS;
     }

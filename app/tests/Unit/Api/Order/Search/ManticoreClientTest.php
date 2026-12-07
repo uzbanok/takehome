@@ -238,6 +238,19 @@ final class ManticoreClientTest extends TestCase
         self::assertSame(501, json_decode($secondBatch[0], true)['replace']['id']);
     }
 
+    public function testClearTableSendsTruncate(): void
+    {
+        $http = new FakeHttpClient();
+        $http->respond(200, '[{"total":0,"error":"","warning":""}]');
+        $client = new ManticoreClient($http, 'manticore.example', 9308);
+
+        $client->clearTable('orders');
+
+        self::assertCount(1, $http->requests);
+        self::assertSame('/sql?mode=raw', $http->requests[0]['url']);
+        self::assertSame('TRUNCATE TABLE `orders`', $http->requests[0]['options']['body']);
+    }
+
     public function testReplaceSurfacesBulkWriteErrors(): void
     {
         $http = new FakeHttpClient();
