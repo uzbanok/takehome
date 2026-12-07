@@ -36,6 +36,10 @@
         <env name="MANTICORE_PORT" value="9308"/>
         <env name="MANTICORE_TABLE" value="orders"/>
 
+        <!-- Circuit breaker defaults for the best-effort SOAP write sync. -->
+        <env name="CIRCUIT_BREAKER_FAILURE_THRESHOLD" value="3"/>
+        <env name="CIRCUIT_BREAKER_COOLDOWN_SECONDS" value="30"/>
+
         <!-- The dist config bootstraps vendor/autoload.php directly (no Dotenv),
              so env vars referenced by config (routing default_uri) need explicit values. -->
         <env name="DEFAULT_URI" value="http://localhost"/>

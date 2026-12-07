@@ -33,6 +33,18 @@ services:
 
     App\Api\Order\Search\ManticoreClientInterface: '@App\Api\Order\Search\ManticoreClient'
 
+    App\Api\Order\Search\CircuitBreaker\CircuitBreaker:
+        arguments:
+            $pool: '@app.circuit_breaker.cache'
+
+    # Filesystem-backed pool: the SOAP write-sync breaker state must be
+    # shared by every worker and survive across requests and processes.
+    app.circuit_breaker.cache:
+        class: Symfony\Component\Cache\Adapter\FilesystemAdapter
+        arguments:
+            $namespace: 'circuit_breaker'
+            $directory: '%kernel.cache_dir%/circuit-breaker'
+
     app.tile_price.cache:
         class: Symfony\Component\Cache\Adapter\FilesystemAdapter
         arguments:
