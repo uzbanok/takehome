@@ -17,7 +17,7 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
       - stub throwing `ManticoreUnavailable` → still the normal success envelope (no fault);
       - a test double of the breaker/cache proving that repeated failures open the circuit and later writes skip the client call.
       Verify: `bin/phpunit` passes.
-- [ ] 6. Live check: `make up`, run `bin/sf app:manticore:setup` once, create/update an order through the SOAP endpoint, confirm the row (and the updated fields) are immediately found via the Manticore HTTP port / `GET /api/orders/search`; then stop the `manticore` container, confirm SOAP writes still succeed fast (after the threshold trips) and search returns 503; start it again and confirm syncing resumes after the cooldown (or immediately after a successful trial).
+- [x] 6. Live check: `make up`, run `bin/sf app:manticore:setup` once, create/update an order through the SOAP endpoint, confirm the row (and the updated fields) are immediately found via the Manticore HTTP port / `GET /api/orders/search`; then stop the `manticore` container, confirm SOAP writes still succeed fast (after the threshold trips) and search returns 503; start it again and confirm syncing resumes after the cooldown (or immediately after a successful trial).
       Verify: behavior matches acceptance criteria 1–5 on a real stack.
 - [ ] 7. Full validation: `docker compose config`, `bin/sf cache:warmup` + `bin/composer lint:check`, full `bin/phpunit`.
       Verify: all green; feature complete for /kh-review.
