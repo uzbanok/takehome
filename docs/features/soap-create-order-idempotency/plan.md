@@ -41,7 +41,7 @@ Checklist — each task is independently verifiable (test/build).
       performs create on miss, UpdateOrder path unaffected. Verify:
       `bin/phpunit --filter OrderSoapHandler` green.
 
-- [ ] 6. **Functional replay tests.** Extend `OrdersSoapControllerTest`/
+- [x] 6. **Functional replay tests.** Extend `OrdersSoapControllerTest`/
       `OrdersSoapEndpointTest`: same payload twice (same envelope and
       1.1-vs-1.2 variants with reformatted XML) → identical response XML
       data, single row in the test table; differing payload → second row;

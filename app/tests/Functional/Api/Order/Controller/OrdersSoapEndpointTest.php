@@ -10,6 +10,7 @@ use App\Api\Order\Search\ManticoreClientInterface;
 use App\Api\Order\Search\ManticoreUnavailable;
 use App\Tests\Fixtures\OrdersTestSchema;
 use Doctrine\DBAL\Connection;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -29,10 +30,18 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
  * serialize back to the XSD lexical forms (dates "Y-m-d", date-times
  * "Y-m-dTH:i:s"); storage keeps the MySQL lexical forms.
  *
+ * CreateOrder is idempotent within the idempotency TTL: a duplicate payload
+ * (including cosmetic transport variants) replays the original response
+ * without inserting a second row or re-syncing the index, a differing
+ * payload creates independently, and a duplicate of a failed attempt
+ * proceeds as a fresh attempt.
+ *
  * The Manticore client is overridden with a recording stub for every test,
  * so the best-effort write sync never contacts the real Manticore: syncs of
  * created/updated rows, the silent-failure contract, and the circuit breaker
- * skipping later writes are all covered here against the stub.
+ * skipping later writes are all covered here against the stub. The
+ * idempotency pool is cleared per test: its filesystem cache dir survives
+ * across kernel boots and stale entries would replay across tests.
  */
 final class OrdersSoapEndpointTest extends WebTestCase
 {
@@ -129,7 +138,7 @@ final class OrdersSoapEndpointTest extends WebTestCase
         self::assertNull($row['warehouse_data']);
     }
 
-    public function testCreateOrderIsNotDeduplicated(): void
+    public function testCreateOrderIsDeduplicatedWithinTtl(): void
     {
         $client = $this->soapClient();
         $envelope = $this->envelope('CreateOrderRequest', [
@@ -142,14 +151,158 @@ final class OrdersSoapEndpointTest extends WebTestCase
 
         $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
         self::assertNoFault($client->getResponse()->getContent());
-        $firstId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
+        $first = $this->orderElement($client->getResponse()->getContent());
+        $firstId = (int) $this->value($first, 'id');
 
         $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
         self::assertNoFault($client->getResponse()->getContent());
+        $second = $this->orderElement($client->getResponse()->getContent());
+
+        self::assertSame($firstId, (int) $this->value($second, 'id'), 'The duplicate is replayed with the original id.');
+        self::assertSame($this->value($first, 'hash'), $this->value($second, 'hash'), 'The replay carries the original stored data.');
+        self::assertSame($this->value($first, 'name'), $this->value($second, 'name'));
+        self::assertSame($this->value($first, 'create_date'), $this->value($second, 'create_date'), 'The replay carries the original server-set create date.');
+        self::assertSame(1, $this->rowCount(), 'Exactly one row is inserted.');
+        self::assertCount(1, $this->manticore->replaced, 'No second search-index sync runs.');
+    }
+
+    public function testCreateOrderDifferingPayloadCreatesIndependently(): void
+    {
+        $client = $this->soapClient();
+        $firstEnvelope = $this->envelope('CreateOrderRequest', [
+            'hash' => 'diff',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'First payload',
+        ]);
+        $secondEnvelope = $this->envelope('CreateOrderRequest', [
+            'hash' => 'diff',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Second payload',
+        ]);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $firstEnvelope);
+        $this->assertNoFault($client->getResponse()->getContent());
+        $firstId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $secondEnvelope);
+        $this->assertNoFault($client->getResponse()->getContent());
         $secondId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
 
-        self::assertGreaterThan($firstId, $secondId);
+        self::assertGreaterThan($firstId, $secondId, 'A differing field value produces a new fingerprint and a new row.');
         self::assertSame(2, $this->rowCount());
+        self::assertSame('Second payload', $this->value($this->orderElement($client->getResponse()->getContent()), 'name'));
+    }
+
+    public function testCosmeticTransportVariantsReplayTheSameResponse(): void
+    {
+        $client = $this->soapClient();
+        $fields = [
+            'hash' => 'cos',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Cosmetic order',
+            'email' => 'cos@example.com',
+            'delivery_time_min' => '2024-01-31',
+        ];
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', $fields));
+        $this->assertNoFault($client->getResponse()->getContent());
+        $first = $this->orderElement($client->getResponse()->getContent());
+        $firstId = (int) $this->value($first, 'id');
+
+        // Same order content, different transport: a SOAP 1.2 envelope with
+        // reformatted XML (indentation, extra whitespace, reordered envelope
+        // attributes, leading/trailing document whitespace).
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'application/soap+xml; charset=UTF-8'], $this->reformattedSoap12Envelope($fields));
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+        $second = $this->orderElement($client->getResponse()->getContent());
+
+        self::assertSame($firstId, (int) $this->value($second, 'id'), 'Cosmetic transport differences map to the same fingerprint and are replayed.');
+        self::assertSame($this->value($first, 'create_date'), $this->value($second, 'create_date'));
+        self::assertSame('application/soap+xml', strtolower((string) strtok((string) $client->getResponse()->headers->get('Content-Type'), ';')), 'The replay answers in the request envelope version.');
+        self::assertSame(1, $this->rowCount(), 'No second row for a cosmetic variant.');
+        self::assertCount(1, $this->manticore->replaced, 'No second search-index sync for a cosmetic variant.');
+    }
+
+    public function testDuplicateOfFailedCreateIsAFreshAttempt(): void
+    {
+        $client = $this->soapClient();
+        $envelope = $this->envelope('CreateOrderRequest', [
+            'hash' => 'fail',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Fails first',
+        ]);
+
+        $this->connection->executeStatement('DROP TABLE `'.self::TEST_TABLE.'`');
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(500);
+        [$code] = $this->assertFault($client->getResponse()->getContent());
+        self::assertSame('Server', $code);
+
+        // The first attempt faulted, so nothing was cached: after the table
+        // is back, the duplicate proceeds as a fresh attempt.
+        $this->connection->executeStatement(OrdersTestSchema::ddl(self::TEST_TABLE));
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertSame('Fails first', $this->value($this->orderElement($client->getResponse()->getContent()), 'name'));
+        self::assertSame(1, $this->rowCount(), 'The fresh attempt inserted exactly one row.');
+    }
+
+    public function testDuplicateOfInvalidRequestFaultsTheSameWay(): void
+    {
+        $client = $this->soapClient();
+        $envelope = $this->envelope('CreateOrderRequest', [
+            'hash' => 'inv',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+        ]);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(200);
+        [$code] = $this->assertFault($client->getResponse()->getContent());
+        self::assertSame('Client', $code);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(200);
+        [$code] = $this->assertFault($client->getResponse()->getContent());
+        self::assertSame('Client', $code, 'A duplicate of an invalid request faults the same way again.');
+        self::assertSame(0, $this->rowCount());
+    }
+
+    public function testRepeatedIdenticalUpdateOrderRequestsBehaveAsBefore(): void
+    {
+        $client = $this->soapClient();
+        $seeded = $this->seedOrder();
+        $envelope = $this->updateEnvelope((int) $seeded['id'], [
+            'email' => 'new@example.com',
+            'delivery_time_min' => '2024-02-29',
+            'pay_type' => '1',
+        ]);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertSame((string) $seeded['id'], $this->value($this->orderElement($client->getResponse()->getContent()), 'id'));
+        self::assertSame($seeded['create_date'], $this->storedDateTime($this->value($this->orderElement($client->getResponse()->getContent()), 'create_date')));
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent(), 'The repeated update is processed as an update, not replayed or faulted.');
+        $order = $this->orderElement($client->getResponse()->getContent());
+        self::assertSame((string) $seeded['id'], $this->value($order, 'id'), 'UpdateOrder keeps its full-replacement semantics.');
+        self::assertSame('new@example.com', $this->value($order, 'email'));
+        self::assertSame($seeded['create_date'], $this->storedDateTime($this->value($order, 'create_date')), 'create_date is untouched by updates.');
+        self::assertSame(1, $this->rowCount(), 'No second row, no replay: repeated updates just update.');
     }
 
     public function testCreateOrderMissingMandatoryFieldYieldsClientFaultWithoutInsert(): void
@@ -672,6 +825,12 @@ final class OrdersSoapEndpointTest extends WebTestCase
         self::getContainer()->set(ManticoreClientInterface::class, $this->manticore);
         self::getContainer()->set(CircuitBreaker::class, new CircuitBreaker($this->breakerPool, 3, 30));
 
+        // The idempotency pool persists on disk across kernel boots; clear it
+        // so tests never replay entries left by a previous test.
+        $idempotencyPool = self::getContainer()->get('app.create_order_idempotency.cache');
+        \assert($idempotencyPool instanceof CacheItemPoolInterface);
+        $idempotencyPool->clear();
+
         return $client;
     }
 
@@ -712,6 +871,42 @@ final class OrdersSoapEndpointTest extends WebTestCase
     private function updateEnvelope(int $id, array $overrides = []): string
     {
         return $this->envelope('UpdateOrderRequest', $this->updateFields($id, $overrides));
+    }
+
+    /**
+     * The same order content as envelope() emits, but as a reformatted SOAP
+     * 1.2 envelope: indented elements, extra whitespace around the XML
+     * declaration and document, reordered envelope attributes — cosmetic
+     * transport differences that must map to the same fingerprint.
+     *
+     * @param array<string, string|null> $fields
+     */
+    private function reformattedSoap12Envelope(array $fields): string
+    {
+        $sequence = array_merge(
+            ['hash', 'token', 'pay_type', 'locale', 'name'],
+            array_keys(OrdersTestSchema::fullRow()),
+        );
+        $ordered = [];
+        foreach ($sequence as $name) {
+            if (\array_key_exists($name, $fields)) {
+                $ordered[$name] = $fields[$name];
+            }
+        }
+
+        $elements = '';
+        foreach ($ordered as $name => $value) {
+            $elements .= null === $value
+                ? sprintf("      <ns:%s xsi:nil=\"true\"/>\n", $name)
+                : sprintf("      <ns:%s>%s</ns:%s>\n", $name, htmlspecialchars((string) $value, ENT_XML1 | ENT_NOQUOTES), $name);
+        }
+
+        return sprintf(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n  <env:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n      xmlns:ns=\"%s\"\n      xmlns:env=\"%s\">\n    <env:Body>\n      <ns:CreateOrderRequest>\n%s      </ns:CreateOrderRequest>\n    </env:Body>\n</env:Envelope>\n\n",
+            self::ENV_NS,
+            self::ENV_NS_12,
+            $elements,
+        );
     }
 
     /**
