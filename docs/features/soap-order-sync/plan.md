@@ -12,7 +12,7 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
       Verify: unit test with stubbed client + breaker covering: closed circuit passes the row to `replace` with correct table/fields, open circuit skips the client call, thrown failures are swallowed and logged; `bin/composer lint:check` clean.
 - [x] 4. Wire into the SOAP handler: inject `OrderSearchIndexer` into `OrderSoapHandler` and call it after the successful `repository->insert()` in `CreateOrder` and after the successful `repository->update()` in `UpdateOrder` (with the stored row). Handler response/fault behavior unchanged; register the service wiring in `app/config/services.yaml` only if autowiring is not sufficient.
       Verify: `bin/composer lint:check` clean; `bin/phpunit` still green (existing SOAP tests unaffected).
-- [ ] 5. Functional tests: extend `app/tests/Functional/Api/Order/Controller/OrdersSoapEndpointTest.php` (or add a sibling test) with a container-overridden `ManticoreClientInterface` stub:
+- [x] 5. Functional tests: extend `app/tests/Functional/Api/Order/Controller/OrdersSoapEndpointTest.php` (or add a sibling test) with a container-overridden `ManticoreClientInterface` stub:
       - successful `CreateOrder`/`UpdateOrder` with a working stub → normal success envelope, row passed to the client;
       - stub throwing `ManticoreUnavailable` → still the normal success envelope (no fault);
       - a test double of the breaker/cache proving that repeated failures open the circuit and later writes skip the client call.

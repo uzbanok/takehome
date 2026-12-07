@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Order\Controller;
 
 use App\Api\Order\Repository\OrdersRepository;
+use App\Api\Order\Search\CircuitBreaker\CircuitBreaker;
+use App\Api\Order\Search\ManticoreClientInterface;
+use App\Api\Order\Search\ManticoreUnavailable;
 use App\Tests\Fixtures\OrdersTestSchema;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 /**
  * SOAP endpoint tests for POST /api/orders/soap. All requests run against a
@@ -24,6 +28,11 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  * elements decode through the SoapServer typemap to DateTimeImmutable and
  * serialize back to the XSD lexical forms (dates "Y-m-d", date-times
  * "Y-m-dTH:i:s"); storage keeps the MySQL lexical forms.
+ *
+ * The Manticore client is overridden with a recording stub for every test,
+ * so the best-effort write sync never contacts the real Manticore: syncs of
+ * created/updated rows, the silent-failure contract, and the circuit breaker
+ * skipping later writes are all covered here against the stub.
  */
 final class OrdersSoapEndpointTest extends WebTestCase
 {
@@ -36,6 +45,10 @@ final class OrdersSoapEndpointTest extends WebTestCase
     private const ENV_NS_12 = 'http://www.w3.org/2003/05/soap-envelope';
 
     private Connection $connection;
+
+    private RecordingClient $manticore;
+
+    private ArrayAdapter $breakerPool;
 
     protected function setUp(): void
     {
@@ -457,16 +470,207 @@ final class OrdersSoapEndpointTest extends WebTestCase
         self::assertSame('Client', $code);
     }
 
+    public function testCreateOrderSyncsStoredRowIntoManticoreIndex(): void
+    {
+        $client = $this->soapClient();
+        $fields = OrdersTestSchema::fullRow();
+        unset($fields['status'], $fields['user_id']);
+        $fields['user_id'] = '42';
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', $fields));
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+
+        $id = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
+
+        self::assertCount(1, $this->manticore->replaced, 'Exactly one sync ran for the create.');
+        self::assertSame('orders', $this->manticore->replaced[0]['table'], 'The row is pushed into the MANTICORE_TABLE table.');
+        self::assertCount(1, $this->manticore->replaced[0]['rows']);
+        $pushed = $this->manticore->replaced[0]['rows'][0];
+        self::assertSame($id, $pushed['id']);
+        self::assertSame('a1', $pushed['hash']);
+        self::assertSame(42, $pushed['user_id'], 'The full stored row (DB shapes) is pushed.');
+        self::assertSame('client@example.com', $pushed['email']);
+    }
+
+    public function testUpdateOrderSyncsUpdatedRowIntoManticoreIndex(): void
+    {
+        $client = $this->soapClient();
+        $seeded = $this->seedOrder();
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->updateEnvelope((int) $seeded['id'], [
+            'email' => 'new@example.com',
+            'delivery_time_min' => '2024-02-29',
+            'pay_type' => '1',
+        ]));
+
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+
+        self::assertCount(1, $this->manticore->replaced, 'Exactly one sync ran for the update.');
+        self::assertSame('orders', $this->manticore->replaced[0]['table']);
+        self::assertCount(1, $this->manticore->replaced[0]['rows']);
+        $pushed = $this->manticore->replaced[0]['rows'][0];
+        self::assertSame((int) $seeded['id'], $pushed['id']);
+        self::assertSame('new@example.com', $pushed['email'], 'The synced row carries the updated fields.');
+        self::assertIsString($pushed['update_date'], 'The pushed row is the full stored row with the refreshed update date.');
+    }
+
+    public function testCreateOrderStillSucceedsWhenManticoreIsUnavailable(): void
+    {
+        $client = $this->soapClient();
+        $this->manticore->fail = true;
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+            'hash' => 'down',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Manticore is down',
+        ]));
+
+        // A sync failure must not change the response.
+        self::assertResponseStatusCodeSame(200);
+        $this->assertNoFault($client->getResponse()->getContent());
+        $order = $this->orderElement($client->getResponse()->getContent());
+        $id = (int) $this->value($order, 'id');
+        self::assertSame('down', $this->value($order, 'hash'), 'The normal success envelope still comes back.');
+        self::assertSame(1, \count($this->manticore->replaced), 'The sync attempt happened.');
+        self::assertSame('down', $this->rowById($id)['hash'], 'The order is stored regardless.');
+    }
+
+    public function testUpdateOrderStillSucceedsWhenManticoreIsUnavailable(): void
+    {
+        $client = $this->soapClient();
+        $seeded = $this->seedOrder();
+        $this->manticore->fail = true;
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->updateEnvelope((int) $seeded['id'], [
+            'email' => 'unreachable@example.com',
+        ]));
+
+        self::assertResponseStatusCodeSame(200, 'A sync failure must not change the response.');
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertSame('unreachable@example.com', $this->value($this->orderElement($client->getResponse()->getContent()), 'email'));
+        self::assertSame('unreachable@example.com', $this->rowById((int) $seeded['id'])['email'], 'The update is stored regardless.');
+    }
+
+    public function testCircuitOpensAfterThreeFailuresAndLaterWritesSkipTheClient(): void
+    {
+        $client = $this->soapClient();
+        $this->manticore->fail = true;
+
+        for ($i = 0; 4 > $i; ++$i) {
+            $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+                'hash' => 'c'.$i,
+                'token' => 'tok',
+                'pay_type' => '1',
+                'locale' => 'en',
+                'name' => 'Breaker order '.$i,
+            ]));
+            self::assertResponseStatusCodeSame(200);
+            // Every write still gets its success envelope.
+            $this->assertNoFault($client->getResponse()->getContent());
+        }
+
+        self::assertCount(3, $this->manticore->replaced, 'Three consecutive failures open the circuit; the fourth write skips the client.');
+        self::assertSame(4, $this->rowCount(), 'All four writes are stored.');
+    }
+
+    public function testSyncResumesAfterCooldownWithASuccessfulTrial(): void
+    {
+        $client = $this->soapClient();
+        $this->manticore->fail = true;
+
+        for ($i = 0; 3 > $i; ++$i) {
+            $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+                'hash' => 'r'.$i,
+                'token' => 'tok',
+                'pay_type' => '1',
+                'locale' => 'en',
+                'name' => 'Resume order '.$i,
+            ]));
+            $this->assertNoFault($client->getResponse()->getContent());
+        }
+        self::assertCount(3, $this->manticore->replaced, 'Three consecutive failures opened the circuit.');
+        self::assertSame('open', $this->breakerState()['status']);
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+            'hash' => 'r3',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Skipped by the open circuit',
+        ]));
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertCount(3, $this->manticore->replaced, 'While open, writes skip the client entirely.');
+
+        // Age the persisted breaker state instead of sleeping out the cooldown.
+        $item = $this->breakerPool->getItem(CircuitBreaker::CACHE_KEY);
+        $item->set(['status' => 'open', 'failures' => 3, 'opened_at' => time() - 31]);
+        $this->breakerPool->save($item);
+
+        $this->manticore->fail = false;
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+            'hash' => 'r4',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Half-open trial',
+        ]));
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertCount(4, $this->manticore->replaced, 'After the cooldown exactly one trial sync runs.');
+        self::assertSame('r4', $this->manticore->replaced[3]['rows'][0]['hash'], 'The trial pushes the written row.');
+        self::assertSame('closed', $this->breakerState()['status'], 'A successful trial closes the circuit.');
+
+        $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $this->envelope('CreateOrderRequest', [
+            'hash' => 'r5',
+            'token' => 'tok',
+            'pay_type' => '1',
+            'locale' => 'en',
+            'name' => 'Closed again',
+        ]));
+        $this->assertNoFault($client->getResponse()->getContent());
+        self::assertCount(5, $this->manticore->replaced, 'Syncing resumes normally after the closed trial.');
+        self::assertSame(6, $this->rowCount());
+    }
+
+    /**
+     * The persisted breaker state as the last request left it.
+     *
+     * @return array<string, mixed>
+     */
+    private function breakerState(): array
+    {
+        $state = $this->breakerPool->getItem(CircuitBreaker::CACHE_KEY)->get();
+        self::assertIsArray($state);
+
+        return $state;
+    }
+
     /**
      * Boots the kernel with ORDERS_TABLE bound to the dedicated test table
-     * and creates it.
+     * and creates it, overriding the container's Manticore client with a
+     * recording stub and the breaker with a fresh instance backed by
+     * $this->breakerPool (so tests can age its persisted state), keeping the
+     * sync path fully observable and off the real Manticore. The kernel must
+     * not reboot between requests or the overrides would be lost; the SOAP
+     * stack is wired lazily, so the overrides must be in place before the
+     * first request.
      */
     private function soapClient(): KernelBrowser
     {
         $this->useTestTable();
         $client = self::createClient();
+        $client->disableReboot();
         $this->connection = self::getContainer()->get(Connection::class);
         $this->connection->executeStatement(OrdersTestSchema::ddl(self::TEST_TABLE));
+
+        $this->manticore = new RecordingClient();
+        $this->breakerPool = new ArrayAdapter();
+        self::getContainer()->set(ManticoreClientInterface::class, $this->manticore);
+        self::getContainer()->set(CircuitBreaker::class, new CircuitBreaker($this->breakerPool, 3, 30));
 
         return $client;
     }
@@ -653,5 +857,53 @@ final class OrdersSoapEndpointTest extends WebTestCase
         $_SERVER['ORDERS_TABLE'] = 'orders';
         $_ENV['ORDERS_TABLE'] = 'orders';
         putenv('ORDERS_TABLE=orders');
+    }
+}
+
+/**
+ * Records every replace() call the write sync makes and can be switched to
+ * throw per call (like an unreachable Manticore), so tests observe and drive
+ * the sync and the breaker through one shared stub instance.
+ */
+final class RecordingClient implements ManticoreClientInterface
+{
+    /**
+     * Every replace() call: the table and the pushed rows.
+     *
+     * @var list<array{table: string, rows: list<array<string, int|float|string|null>>}>
+     */
+    public array $replaced = [];
+
+    public bool $fail = false;
+
+    public function search(string $table, string $query, int $limit, int $offset): array
+    {
+        return [];
+    }
+
+    public function tableStats(string $table): ?array
+    {
+        return null;
+    }
+
+    public function ensureTable(string $table): bool
+    {
+        return false;
+    }
+
+    public function replace(string $table, iterable $rows): void
+    {
+        $this->replaced[] = [
+            'table' => $table,
+            'rows' => array_values(\is_array($rows) ? $rows : iterator_to_array($rows)),
+        ];
+
+        if ($this->fail) {
+            throw new ManticoreUnavailable('Manticore is unreachable: connection refused');
+        }
+    }
+
+    public function clearTable(string $table): void
+    {
     }
 }
