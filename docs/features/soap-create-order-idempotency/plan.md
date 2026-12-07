@@ -22,7 +22,7 @@ Checklist — each task is independently verifiable (test/build).
       any field difference → different hash; hash is 64-char hex.
       Verify: `bin/phpunit --filter Fingerprinter` green.
 
-- [ ] 4. **Idempotency service.** `Soap/Idempotency/CreateOrderIdempotency`:
+- [x] 4. **Idempotency service.** `Soap/Idempotency/CreateOrderIdempotency`:
       flow = acquire fingerprint lock (blocking acquire, wait timeout =
       ttl) → pool has cached response → deserialize and return it;
       otherwise run the create callback, cache the `CreateOrderResponse`
