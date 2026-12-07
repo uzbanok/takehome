@@ -4,7 +4,7 @@ Ordered checklist; each task is small and independently verifiable. Tests run wi
 
 ## Tasks
 
-- [ ] 1. Env defaults: add `CIRCUIT_BREAKER_FAILURE_THRESHOLD=3` and `CIRCUIT_BREAKER_COOLDOWN_SECONDS=30` to `app/.env` (overridable via `.docker/.env`, same pattern as the `MANTICORE_*` vars).
+- [x] 1. Env defaults: add `CIRCUIT_BREAKER_FAILURE_THRESHOLD=3` and `CIRCUIT_BREAKER_COOLDOWN_SECONDS=30` to `app/.env` (overridable via `.docker/.env`, same pattern as the `MANTICORE_*` vars).
       Verify: `bin/sf debug:container --env-vars` (inside the php container) shows the defaults.
 - [ ] 2. Circuit breaker component: create `app/src/Api/Order/Search/CircuitBreaker/CircuitBreaker.php` — persistent state (closed/open/half-open, consecutive-failure count, opened-at timestamp) stored in a Symfony cache pool, constructor-injected threshold/cooldown (env-wired). API: `allowAttempt(): bool` (closed → true; open → true only after cooldown, then flips to half-open; half-open → true for the single trial) and `recordSuccess()` / `recordFailure()` implementing the transitions from the spec (success resets count and closes; N-th consecutive failure opens with `opened_at = now`; failed half-open trial re-opens for a full new cooldown).
       Verify: unit test covering the full state machine (failure count reset on success, threshold opens, open skips without cooldown elapsed, half-open trial success/failure paths, state persistence across instances sharing the cache pool); `bin/composer lint:check` clean.
