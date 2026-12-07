@@ -7,7 +7,7 @@ Checklist — each task is independently verifiable (test/build).
       `symfony/*` packages). Verify: `bin/composer install` clean,
       `bin/sf cache:warmup` succeeds in Docker.
 
-- [ ] 2. **TTL parameter + infrastructure wiring.** Add `app.create_order_idempotency.cache`
+- [x] 2. **TTL parameter + infrastructure wiring.** Add `app.create_order_idempotency.cache`
       (namespaced `FilesystemAdapter` under `%kernel.cache_dir%`) and a
       filesystem `LockFactory` in `app/config/services.yaml`, mirroring
       `app.circuit_breaker.cache`; bind `IDEMPOTENCY_TTL` (default `5`,

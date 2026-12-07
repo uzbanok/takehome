@@ -7,6 +7,9 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Fallback for the IDEMPOTENCY_TTL env var (env(default:...) needs a
+    # parameter reference): the SOAP CreateOrder idempotency TTL in seconds.
+    app.create_order_idempotency.default_ttl: 5
 
 services:
     # default configuration for services in *this* file
@@ -51,3 +54,31 @@ services:
             $namespace: 'tile_price'
             $defaultLifetime: !php/const App\Api\Price\Scraper\CachedPriceScraper::TTL
             $directory: '%kernel.cache_dir%/tile-price'
+
+    App\Api\Order\Soap\Idempotency\CreateOrderIdempotency:
+        arguments:
+            $pool: '@app.create_order_idempotency.cache'
+            $lockFactory: '@app.create_order_idempotency.lock_factory'
+
+    # Filesystem-backed pool: replayed CreateOrder responses (idempotency)
+    # must be shared by every worker and survive across requests and
+    # processes (same pattern as the circuit breaker pool). The entry
+    # lifetime is set per item from IDEMPOTENCY_TTL by the service.
+    app.create_order_idempotency.cache:
+        class: Symfony\Component\Cache\Adapter\FilesystemAdapter
+        arguments:
+            $namespace: 'create_order_idempotency'
+            $directory: '%kernel.cache_dir%/idempotency'
+
+    # Filesystem lock store (flock): serializes identical in-flight
+    # CreateOrder requests. Single-container semantics; locks are released
+    # explicitly at request end and die with the process anyway.
+    app.create_order_idempotency.lock_factory:
+        class: Symfony\Component\Lock\LockFactory
+        arguments:
+            $store: '@app.create_order_idempotency.lock_store'
+
+    app.create_order_idempotency.lock_store:
+        class: Symfony\Component\Lock\Store\FlockStore
+        arguments:
+            $lockPath: '%kernel.cache_dir%/lock'
