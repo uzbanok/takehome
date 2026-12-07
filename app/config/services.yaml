@@ -31,6 +31,8 @@ services:
 
     App\Api\Price\Scraper\PriceScraperInterface: '@App\Api\Price\Scraper\CachedPriceScraper'
 
+    App\Api\Order\Search\ManticoreClientInterface: '@App\Api\Order\Search\ManticoreClient'
+
     app.tile_price.cache:
         class: Symfony\Component\Cache\Adapter\FilesystemAdapter
         arguments:

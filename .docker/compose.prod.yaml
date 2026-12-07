@@ -21,3 +21,8 @@ services:
     ports:
       - "${WEB_PORT:-80}:80"
     restart: unless-stopped
+
+  manticore:
+    ports:
+      - "${MANTICORE_HTTP_PORT:-9308}:9308"
+    restart: unless-stopped

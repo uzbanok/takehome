@@ -30,6 +30,12 @@
              this to a dedicated test table before booting the kernel. -->
         <env name="ORDERS_TABLE" value="orders"/>
 
+        <!-- Manticore Search connection defaults (never actually contacted in
+             tests: functional tests stub the ManticoreClientInterface). -->
+        <env name="MANTICORE_HOST" value="manticore"/>
+        <env name="MANTICORE_PORT" value="9308"/>
+        <env name="MANTICORE_TABLE" value="orders"/>
+
         <!-- The dist config bootstraps vendor/autoload.php directly (no Dotenv),
              so env vars referenced by config (routing default_uri) need explicit values. -->
         <env name="DEFAULT_URI" value="http://localhost"/>

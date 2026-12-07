@@ -9,7 +9,7 @@ DEV     := $(COMPOSE) -f .docker/compose.override.yaml
 PROD    := $(COMPOSE) -f .docker/compose.prod.yaml
 
 # Pre-seed answers non-interactively, e.g.: make setup PROJECT_NAME=myapp
-export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT FORCE
+export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT MANTICORE_HTTP_PORT FORCE
 
 .PHONY: help setup up down logs prod-up prod-down
 
@@ -38,6 +38,7 @@ setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwr
 	prompt APP_SECRET  'APP_SECRET'   "$$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 	prompt APP_URL     'Application URL (scheme://host, no port, no trailing slash)' 'http://127.0.0.1'
 	prompt WEB_PORT    'Web port on the host machine' '8080'
+	prompt MANTICORE_HTTP_PORT 'Manticore HTTP port on the host machine' '9308'
 	APP_URL=$${APP_URL%/}
 	esc() { sed -e 's/[\\/&]/\\&/g' <<< "$$1"; }
 	sed \
@@ -48,6 +49,7 @@ setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwr
 	    -e "s|{{APP_SECRET}}|$$(esc "$$APP_SECRET")|g" \
 	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
 	    -e "s|{{WEB_PORT}}|$$(esc "$$WEB_PORT")|g" \
+	    -e "s|{{MANTICORE_HTTP_PORT}}|$$(esc "$$MANTICORE_HTTP_PORT")|g" \
 	    .docker/.env.template > .docker/.env
 	sed \
 	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
