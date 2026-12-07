@@ -179,7 +179,6 @@ final class OrdersSearchControllerTest extends WebTestCase
 
     /**
      * @param list<int> $ids
-     * @param array<int, array<string, int|float|string|null>> $groundTruth
      *
      * @return array<int, array<string, int|float|string|null>>
      */
