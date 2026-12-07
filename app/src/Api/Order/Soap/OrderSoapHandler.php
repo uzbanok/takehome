@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api\Order\Soap;
 
 use App\Api\Order\Repository\OrdersRepository;
+use App\Api\Order\Search\OrderSearchIndexer;
 use App\Api\Order\Soap\Dto\CreateOrderRequest;
 use App\Api\Order\Soap\Dto\CreateOrderResponse;
 use App\Api\Order\Soap\Dto\OrderData;
@@ -17,10 +18,13 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * SOAP service handler behind the SoapServer: validates the decoded request
  * DTO with the shared contract rule set, persists via the repository and
- * returns the resulting stored order. Violations and a missing order raise
- * a ClientSoapFault, database failures a ServerSoapFault — both SoapFault
- * exceptions, which propagate out of SoapServer::handle() so the controller
- * can render the fault envelope and map the fault code to the HTTP status.
+ * returns the resulting stored order. After every successful write the
+ * stored row is pushed into the Manticore search index (best-effort sync —
+ * see OrderSearchIndexer; sync failures never affect the response).
+ * Violations and a missing order raise a ClientSoapFault, database failures
+ * a ServerSoapFault — both SoapFault exceptions, which propagate out of
+ * SoapServer::handle() so the controller can render the fault envelope and
+ * map the fault code to the HTTP status.
  */
 final class OrderSoapHandler
 {
@@ -29,6 +33,7 @@ final class OrderSoapHandler
     public function __construct(
         private readonly ValidatorInterface $validator,
         private readonly OrdersRepository $repository,
+        private readonly OrderSearchIndexer $searchIndexer,
     ) {
     }
 
@@ -41,6 +46,8 @@ final class OrderSoapHandler
         } catch (\Throwable) {
             throw new ServerSoapFault();
         }
+
+        $this->searchIndexer->index($stored);
 
         return new CreateOrderResponse(OrderData::fromRow($stored));
     }
@@ -70,6 +77,8 @@ final class OrderSoapHandler
         if (null === $stored) {
             throw new ClientSoapFault(self::NOT_FOUND_MESSAGE);
         }
+
+        $this->searchIndexer->index($stored);
 
         return new UpdateOrderResponse(OrderData::fromRow($stored));
     }
