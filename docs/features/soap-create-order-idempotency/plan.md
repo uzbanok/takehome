@@ -53,6 +53,6 @@ Checklist — each task is independently verifiable (test/build).
       (broken adapter/lock dir) → request succeeds without dedup.
       Verify: `bin/phpunit` green.
 
-- [ ] 8. **Final verification.** `bin/sf cache:warmup`,
+- [x] 8. **Final verification.** `bin/sf cache:warmup`,
       `bin/composer lint:check`, `bin/phpunit` — all green; tick plan
       items; EXPERIENCE.md entries for any issue met along the way.

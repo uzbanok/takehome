@@ -8,20 +8,19 @@ use App\Api\Order\Soap\Dto\CreateOrderRequest;
 use App\Api\Order\Soap\Dto\CreateOrderResponse;
 use App\Api\Order\Soap\Dto\OrderData;
 use App\Api\Order\Soap\Exception\ServerSoapFault;
-use App\Api\Order\Soap\Idempotency\CreateOrderIdempotency;
 use App\Api\Order\Soap\Idempotency\CreateOrderFingerprinter;
+use App\Api\Order\Soap\Idempotency\CreateOrderIdempotency;
 use App\Api\Order\Soap\Idempotency\CreateOrderInProgressFault;
-use App\Api\Order\Soap\Value\StringableDateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\FlockStore;
-use Symfony\Component\Lock\Key;
-use Psr\Log\LoggerAwareTrait;
 
 /**
  * The CreateOrder idempotency service: an in-memory pool plus a real
@@ -392,6 +391,9 @@ final class BrokenPool implements CacheItemPoolInterface
         throw new \RuntimeException('cache storage is broken');
     }
 
+    /**
+     * @return iterable<string, CacheItemInterface>
+     */
     public function getItems(array $keys = []): iterable
     {
         throw new \RuntimeException('cache storage is broken');

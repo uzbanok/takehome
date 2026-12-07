@@ -107,16 +107,14 @@ final class OrderSoapHandlerTest extends TestCase
 
     public function testCreateOrderDuplicateAfterFaultIsAFreshAttempt(): void
     {
-        $fail = true;
         $this->connection->method('lastInsertId')->willReturn('5');
         $this->connection->method('fetchAssociative')->willReturn($this->storedRow(5));
-        $this->connection->method('executeStatement')->willReturnCallback(function () use (&$fail): int {
-            if ($fail) {
-                throw new \RuntimeException('insert failed');
-            }
-
-            return 1;
-        });
+        // The first insert fails (nothing cached), the duplicate's fresh
+        // insert succeeds.
+        $this->connection->method('executeStatement')->willReturnOnConsecutiveCalls(
+            $this->throwException(new \RuntimeException('insert failed')),
+            1,
+        );
 
         try {
             $this->handler->CreateOrder($this->createRequest());
@@ -125,7 +123,6 @@ final class OrderSoapHandlerTest extends TestCase
         }
         self::assertFalse($this->pool->getItem((new CreateOrderFingerprinter())->fingerprint($this->createRequest()))->isHit());
 
-        $fail = false;
         $response = $this->handler->CreateOrder($this->createRequest());
 
         self::assertSame(5, $response->order->id, 'The duplicate ran as a fresh attempt.');

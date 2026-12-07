@@ -305,7 +305,7 @@ final class OrdersSoapEndpointTest extends WebTestCase
 
         $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
         self::assertResponseStatusCodeSame(200);
-        $this->assertNoFault($client->getResponse()->getContent(), 'The repeated update is processed as an update, not replayed or faulted.');
+        $this->assertNoFault($client->getResponse()->getContent());
         $order = $this->orderElement($client->getResponse()->getContent());
         self::assertSame((string) $seeded['id'], $this->value($order, 'id'), 'UpdateOrder keeps its full-replacement semantics.');
         self::assertSame('new@example.com', $this->value($order, 'email'));
@@ -332,14 +332,13 @@ final class OrdersSoapEndpointTest extends WebTestCase
 
         // Age the cached response past the TTL instead of sleeping it out.
         $pool = self::getContainer()->get('app.create_order_idempotency.cache');
-        \assert($pool instanceof CacheItemPoolInterface);
         $item = $pool->getItem((new CreateOrderFingerprinter())->fingerprint($this->idempotencyDto($fields)));
         self::assertTrue($item->isHit(), 'The first create cached its response.');
         $item->expiresAfter(-1);
         $pool->save($item);
 
         $client->request('POST', '/api/orders/soap', [], [], ['CONTENT_TYPE' => 'text/xml; charset=UTF-8'], $envelope);
-        $this->assertNoFault($client->getResponse()->getContent(), 'After the TTL the payload is treated as a fresh create.');
+        $this->assertNoFault($client->getResponse()->getContent());
         $secondId = (int) $this->value($this->orderElement($client->getResponse()->getContent()), 'id');
 
         self::assertGreaterThan($firstId, $secondId, 'A new row with a new id is inserted.');
@@ -948,9 +947,7 @@ final class OrdersSoapEndpointTest extends WebTestCase
         } else {
             // The idempotency pool persists on disk across kernel boots; clear
             // it so tests never replay entries left by a previous test.
-            $idempotencyCache = self::getContainer()->get('app.create_order_idempotency.cache');
-            \assert($idempotencyCache instanceof CacheItemPoolInterface);
-            $idempotencyCache->clear();
+            self::getContainer()->get('app.create_order_idempotency.cache')->clear();
         }
 
         if (null !== $idempotencyLockFactory) {
@@ -1276,6 +1273,9 @@ final class BrokenIdempotencyPool implements CacheItemPoolInterface, ResetInterf
         throw new \RuntimeException('cache storage is broken');
     }
 
+    /**
+     * @return iterable<string, CacheItemInterface>
+     */
     public function getItems(array $keys = []): iterable
     {
         throw new \RuntimeException('cache storage is broken');
