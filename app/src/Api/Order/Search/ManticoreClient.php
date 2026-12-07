@@ -190,9 +190,14 @@ final readonly class ManticoreClient implements ManticoreClientInterface
 
     private function tableExists(string $table): bool
     {
+        // /sql?mode=raw answers with a JSON array of result sets; the SHOW
+        // TABLES set is the first one: [{"columns": ..., "data": [...]}].
         $payload = $this->request('/sql?mode=raw', ['body' => 'SHOW TABLES']);
 
-        foreach (\is_array($payload['data'] ?? null) ? $payload['data'] : [] as $row) {
+        $resultSet = $payload[0] ?? null;
+        $rows = \is_array($resultSet) ? ($resultSet['data'] ?? null) : null;
+
+        foreach (\is_array($rows) ? $rows : [] as $row) {
             if (\is_array($row) && ($row['Table'] ?? null) === $table) {
                 return true;
             }
@@ -211,7 +216,8 @@ final readonly class ManticoreClient implements ManticoreClientInterface
     /**
      * @param array<string, mixed> $options
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed> JSON object for JSON endpoints, JSON
+     *                                 array of result sets for /sql?mode=raw
      */
     private function request(string $path, array $options): array
     {

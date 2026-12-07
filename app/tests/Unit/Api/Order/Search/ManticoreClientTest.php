@@ -131,7 +131,7 @@ final class ManticoreClientTest extends TestCase
     public function testTableStatsReturnsNullWhenTableIsMissing(): void
     {
         $http = new FakeHttpClient();
-        $http->respond(200, '{"columns":[{"Table":{"type":"string"}},{"Type":{"type":"string"}}],"data":[],"total":0,"error":"","warning":""}');
+        $http->respond(200, '[{"columns":[{"Table":{"type":"string"}},{"Type":{"type":"string"}}],"data":[],"total":0,"error":"","warning":""}]');
         $client = new ManticoreClient($http, 'manticore.example', 9308);
 
         self::assertNull($client->tableStats('orders'));
@@ -140,7 +140,7 @@ final class ManticoreClientTest extends TestCase
     public function testTableStatsDecodesCountAndMaxId(): void
     {
         $http = new FakeHttpClient();
-        $http->respond(200, '{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}');
+        $http->respond(200, '[{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}]');
         $http->respond(200, '{"took":0,"hits":{"total":1,"hits":[{"_score":1,"_source":{"cnt":42,"max_id":99}}]}}');
         $client = new ManticoreClient($http, 'manticore.example', 9308);
 
@@ -153,7 +153,7 @@ final class ManticoreClientTest extends TestCase
     public function testTableStatsOfEmptyTableDecodesNullMaxIdToZero(): void
     {
         $http = new FakeHttpClient();
-        $http->respond(200, '{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}');
+        $http->respond(200, '[{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}]');
         $http->respond(200, '{"took":0,"hits":{"total":1,"hits":[{"_score":1,"_source":{"cnt":0,"max_id":null}}]}}');
         $client = new ManticoreClient($http, 'manticore.example', 9308);
 
@@ -163,7 +163,7 @@ final class ManticoreClientTest extends TestCase
     public function testEnsureTableCreatesMissingTableWithAllFieldsAndPrefixIndexing(): void
     {
         $http = new FakeHttpClient();
-        $http->respond(200, '{"columns":[],"data":[],"total":0,"error":"","warning":""}');
+        $http->respond(200, '[{"columns":[],"data":[],"total":0,"error":"","warning":""}]');
         $http->respond(200, '[{"total":0,"error":"","warning":""}]');
         $client = new ManticoreClient($http, 'manticore.example', 9308);
 
@@ -181,7 +181,7 @@ final class ManticoreClientTest extends TestCase
     public function testEnsureTableKeepsExistingTableUntouched(): void
     {
         $http = new FakeHttpClient();
-        $http->respond(200, '{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}');
+        $http->respond(200, '[{"columns":[],"data":[{"Table":"orders","Type":"rt"}],"total":1,"error":"","warning":""}]');
         $client = new ManticoreClient($http, 'manticore.example', 9308);
 
         self::assertFalse($client->ensureTable('orders'));
