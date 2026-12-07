@@ -40,6 +40,10 @@
         <env name="CIRCUIT_BREAKER_FAILURE_THRESHOLD" value="3"/>
         <env name="CIRCUIT_BREAKER_COOLDOWN_SECONDS" value="30"/>
 
+        <!-- Idempotency TTL for the SOAP CreateOrder operation (cache entry
+             lifetime and lock wait timeout). -->
+        <env name="IDEMPOTENCY_TTL" value="5"/>
+
         <!-- The dist config bootstraps vendor/autoload.php directly (no Dotenv),
              so env vars referenced by config (routing default_uri) need explicit values. -->
         <env name="DEFAULT_URI" value="http://localhost"/>
