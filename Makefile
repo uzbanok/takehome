@@ -8,8 +8,13 @@ COMPOSE := docker compose -f .docker/compose.yaml
 DEV     := $(COMPOSE) -f .docker/compose.override.yaml
 PROD    := $(COMPOSE) -f .docker/compose.prod.yaml
 
-# Pre-seed answers non-interactively, e.g.: make setup PROJECT_NAME=myapp
-export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT MANTICORE_HTTP_PORT FORCE
+# Export to recipe shells only the variables that carry a value (env vars or
+# `make prod-up VAR=...` overrides). GNU Make exports variables listed in a
+# bare `export` as EMPTY strings when they are unset, and an empty shell var
+# beats .docker/.env during Compose interpolation — ${WEB_PORT:-80} then
+# collapses to its 80 fallback instead of the .env value.
+_exportable := PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT MANTICORE_HTTP_PORT FORCE
+$(foreach v,$(_exportable),$(if $(strip $($v)),$(eval export $(v))))
 
 .PHONY: help setup up down logs prod-up prod-down openapi-lint
 
