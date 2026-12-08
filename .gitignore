@@ -2,6 +2,10 @@
 # values and secrets, never commit.
 .docker/.env
 
+# Rendered by `make setup` from openapi.yaml.template (carries the
+# machine-specific application URL and host web port)
+/openapi.yaml
+
 # kiloharness:start
 .harness/manifest.json
 .kilo/agent/kh-feature-reviewer.md

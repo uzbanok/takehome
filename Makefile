@@ -55,8 +55,13 @@ setup: ## Create .docker/.env from .env.template (asks questions; FORCE=1 overwr
 	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
 	    -e "s|{{WEB_PORT}}|$$(esc "$$WEB_PORT")|g" \
 	    app/src/Api/Order/Soap/orders.wsdl.template > app/src/Api/Order/Soap/orders.wsdl
+	sed \
+	    -e "s|{{APP_URL}}|$$(esc "$$APP_URL")|g" \
+	    -e "s|{{WEB_PORT}}|$$(esc "$$WEB_PORT")|g" \
+	    openapi.yaml.template > openapi.yaml
 	echo "Wrote .docker/.env (project '$$PROJECT_NAME', uid $$HOST_UID, gid $$HOST_GID)"
 	echo "Wrote app/src/Api/Order/Soap/orders.wsdl (SOAP address $$APP_URL:$$WEB_PORT/api/orders/soap)"
+	echo "Wrote openapi.yaml (OpenAPI server $$APP_URL:$$WEB_PORT)"
 
 up: ## Start the dev stack (builds images)
 	$(DEV) up -d --build

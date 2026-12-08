@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Lints openapi.yaml at the repo root with the Redocly CLI in a Docker
-# container, so the host needs nothing but Docker (same policy as the rest
-# of the bin/ wrappers).
+# Lints the rendered openapi.yaml at the repo root with the Redocly CLI in
+# a Docker container, so the host needs nothing but Docker (same policy as
+# the rest of the bin/ wrappers). The document is rendered from
+# openapi.yaml.template by `make setup`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if [ ! -f openapi.yaml ]; then
+    echo "error: openapi.yaml does not exist yet." >&2
+    echo "       Run 'make setup' to render it from openapi.yaml.template," >&2
+    echo "       or re-render manually after changing APP_URL/WEB_PORT:" >&2
+    echo "       sed -e \"s|{{APP_URL}}|\$APP_URL|g\" -e \"s|{{WEB_PORT}}|\$WEB_PORT|g\" openapi.yaml.template > openapi.yaml" >&2
+    exit 1
+fi
+
 exec docker run --rm \
     -v "$PWD:/spec" \
     redocly/cli lint /spec/openapi.yaml

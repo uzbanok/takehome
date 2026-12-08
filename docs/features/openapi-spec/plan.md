@@ -49,3 +49,12 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       controllers/DTOs/WSDL; run `make openapi-lint` and `bin/phpunit` to
       confirm nothing else broke.
       Verify: lint passes with zero errors, test suite green.
+
+Amendment (user-requested after task 9):
+
+- [x] 10. Configure the OpenAPI server URL/port via setup: move
+      `openapi.yaml` to `openapi.yaml.template` (`{{APP_URL}}`/`{{WEB_PORT}}`
+      placeholders), render `openapi.yaml` in `make setup` (gitignored, same
+      flow as the WSDL template), guard `bin/openapi-lint` against a missing
+      rendered file.
+      Verify: `make setup` writes openapi.yaml, `make openapi-lint` passes.

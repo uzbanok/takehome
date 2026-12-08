@@ -1,7 +1,11 @@
-# OpenAPI description of the takehome API surface (REST + SOAP).
-# The SOAP endpoint is described as a summary here; the WSDL served at
-# /api/orders/soap?wsdl remains the authoritative SOAP contract.
-# Lint with: make openapi-lint (Redocly CLI in Docker).
+# Template for the OpenAPI description of the takehome API surface
+# (REST + SOAP). The SOAP endpoint is described as a summary here; the
+# WSDL served at /api/orders/soap?wsdl remains the authoritative SOAP
+# contract. The {{APP_URL}}:{{WEB_PORT}} server placeholder is filled by
+# `make setup` (application URL and host web port collected during
+# setup), which renders this template to openapi.yaml (gitignored) —
+# same flow as the SOAP WSDL template. Lint the rendered document with:
+# make openapi-lint (Redocly CLI in Docker).
 openapi: 3.1.0
 
 info:
@@ -21,10 +25,11 @@ info:
     SOAP contract.
 
 servers:
-  - url: http://127.0.0.1:8080
+  - url: '{{APP_URL}}:{{WEB_PORT}}'
     description: >
-      Local dev stack. The port comes from WEB_PORT in .docker/.env
-      (default 8080); adjust the URL to match your deployment.
+      Application URL and host web port as configured during
+      `make setup` (APP_URL and WEB_PORT in .docker/.env; defaults
+      http://127.0.0.1 and 8080).
 
 # The API has no authentication or authorization; every endpoint is public.
 security: []
