@@ -3,7 +3,7 @@
 Ordered checklist of small implementation tasks; each task is independently verifiable.
 Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `openapi.yaml`.
 
-- [ ] 1. Create a minimal valid `openapi.yaml` skeleton at the project root
+- [x] 1. Create a minimal valid `openapi.yaml` skeleton at the project root
       (`openapi: 3.1.0`, `info` with title/version, `servers` with the dev URL
       `http://127.0.0.1:8080`, empty `paths`).
       Verify: file exists, `git diff` review.

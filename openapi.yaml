@@ -1,0 +1,29 @@
+# OpenAPI description of the takehome API surface (REST + SOAP).
+# The SOAP endpoint is described as a summary here; the WSDL served at
+# /api/orders/soap?wsdl remains the authoritative SOAP contract.
+# Lint with: make openapi-lint (Redocly CLI in Docker).
+openapi: 3.1.0
+
+info:
+  title: Takehome API
+  version: 1.0.0
+  description: |
+    REST API for order lookup, grouped order statistics, order search and
+    product price lookup, plus a SOAP service for order create/update.
+
+    Every REST error response uses the same JSON shape: `{"error": string}`
+    (see the `Error` schema) — this covers validation failures (400), missing
+    resources (404), an unavailable search backend (503) and scraping
+    failures (502).
+
+    The SOAP endpoint is documented as a summary below; the WSDL document
+    served at `GET /api/orders/soap?wsdl` is the authoritative, field-level
+    SOAP contract.
+
+servers:
+  - url: http://127.0.0.1:8080
+    description: >
+      Local dev stack. The port comes from WEB_PORT in .docker/.env
+      (default 8080); adjust the URL to match your deployment.
+
+paths: {}
