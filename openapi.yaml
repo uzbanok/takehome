@@ -27,3 +27,315 @@ servers:
       (default 8080); adjust the URL to match your deployment.
 
 paths: {}
+
+components:
+  schemas:
+    Error:
+      type: object
+      description: >
+        Uniform error body of every REST error response: validation
+        failures (400), missing resources (404), an unavailable search
+        backend (503) and scraping failures (502) all use this shape
+        (rendered by JsonHttpExceptionListener and the REST controllers).
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message.
+
+    Order:
+      type: object
+      description: >
+        Full order row. Column order, types and length facets mirror the
+        WSDL `<xsd:complexType name="Order">` (app/src/Api/Order/Soap/
+        orders.wsdl.template): int -> integer, short/byte -> integer,
+        double -> number (format double), varchar(n) -> string with
+        maxLength, date -> date, datetime -> date-time. Nullability
+        follows the WSDL nillable flag (NOT NULL columns are non-null).
+        All columns are always present in REST responses (the row is
+        read back verbatim from the orders table). REST responses carry
+        the raw database lexical forms for dates ("YYYY-MM-DD" and
+        "YYYY-MM-DD HH:MM:SS"); the SOAP layer serializes dates to their
+        strict XSD lexical forms.
+      required:
+        - id
+        - hash
+        - user_id
+        - token
+        - number
+        - status
+        - email
+        - vat_type
+        - vat_number
+        - tax_number
+        - discount
+        - delivery
+        - delivery_type
+        - delivery_time_min
+        - delivery_time_max
+        - delivery_time_confirm_min
+        - delivery_time_confirm_max
+        - delivery_time_fast_pay_min
+        - delivery_time_fast_pay_max
+        - delivery_old_time_min
+        - delivery_old_time_max
+        - delivery_index
+        - delivery_country
+        - delivery_region
+        - delivery_city
+        - delivery_address
+        - delivery_building
+        - delivery_phone_code
+        - delivery_phone
+        - sex
+        - client_name
+        - client_surname
+        - company_name
+        - pay_type
+        - pay_date_execution
+        - offset_date
+        - offset_reason
+        - proposed_date
+        - ship_date
+        - tracking_number
+        - manager_name
+        - manager_email
+        - manager_phone
+        - carrier_name
+        - carrier_contact_data
+        - locale
+        - cur_rate
+        - currency
+        - measure
+        - name
+        - description
+        - warehouse_data
+        - step
+        - address_equal
+        - bank_transfer_requested
+        - accept_pay
+        - cancel_date
+        - weight_gross
+        - product_review
+        - mirror
+        - process
+        - fact_date
+        - entrance_review
+        - payment_euro
+        - spec_price
+        - show_msg
+        - delivery_price_euro
+        - address_payer
+        - sending_date
+        - delivery_calculate_type
+        - full_payment_date
+        - bank_details
+        - delivery_apartment_office
+        - create_date
+        - update_date
+      properties:
+        id:
+          type: integer
+          description: Server-generated row identifier.
+        hash:
+          type: string
+          maxLength: 32
+        user_id:
+          type: [integer, "null"]
+        token:
+          type: string
+          maxLength: 64
+        number:
+          type: [string, "null"]
+          maxLength: 10
+        status:
+          type: integer
+        email:
+          type: [string, "null"]
+          maxLength: 100
+        vat_type:
+          type: integer
+        vat_number:
+          type: [string, "null"]
+          maxLength: 100
+        tax_number:
+          type: [string, "null"]
+          maxLength: 50
+        discount:
+          type: [integer, "null"]
+        delivery:
+          type: [number, "null"]
+          format: double
+        delivery_type:
+          type: integer
+        delivery_time_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_max:
+          type: [string, "null"]
+          format: date
+        delivery_time_confirm_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_confirm_max:
+          type: [string, "null"]
+          format: date
+        delivery_time_fast_pay_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_fast_pay_max:
+          type: [string, "null"]
+          format: date
+        delivery_old_time_min:
+          type: [string, "null"]
+          format: date
+        delivery_old_time_max:
+          type: [string, "null"]
+          format: date
+        delivery_index:
+          type: [string, "null"]
+          maxLength: 20
+        delivery_country:
+          type: [integer, "null"]
+        delivery_region:
+          type: [string, "null"]
+          maxLength: 50
+        delivery_city:
+          type: [string, "null"]
+          maxLength: 200
+        delivery_address:
+          type: [string, "null"]
+          maxLength: 300
+        delivery_building:
+          type: [string, "null"]
+          maxLength: 200
+        delivery_phone_code:
+          type: [string, "null"]
+          maxLength: 20
+        delivery_phone:
+          type: [string, "null"]
+          maxLength: 20
+        sex:
+          type: [integer, "null"]
+        client_name:
+          type: [string, "null"]
+          maxLength: 255
+        client_surname:
+          type: [string, "null"]
+          maxLength: 255
+        company_name:
+          type: [string, "null"]
+          maxLength: 255
+        pay_type:
+          type: integer
+        pay_date_execution:
+          type: [string, "null"]
+          format: date-time
+        offset_date:
+          type: [string, "null"]
+          format: date-time
+        offset_reason:
+          type: [integer, "null"]
+        proposed_date:
+          type: [string, "null"]
+          format: date-time
+        ship_date:
+          type: [string, "null"]
+          format: date-time
+        tracking_number:
+          type: [string, "null"]
+          maxLength: 50
+        manager_name:
+          type: [string, "null"]
+          maxLength: 20
+        manager_email:
+          type: [string, "null"]
+          maxLength: 30
+        manager_phone:
+          type: [string, "null"]
+          maxLength: 20
+        carrier_name:
+          type: [string, "null"]
+          maxLength: 50
+        carrier_contact_data:
+          type: [string, "null"]
+          maxLength: 255
+        locale:
+          type: string
+          maxLength: 5
+        cur_rate:
+          type: [number, "null"]
+          format: double
+        currency:
+          type: string
+          maxLength: 3
+        measure:
+          type: string
+          maxLength: 3
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          maxLength: 1000
+        warehouse_data:
+          type: [string, "null"]
+        step:
+          type: integer
+        address_equal:
+          type: [integer, "null"]
+        bank_transfer_requested:
+          type: [integer, "null"]
+        accept_pay:
+          type: [integer, "null"]
+        cancel_date:
+          type: [string, "null"]
+          format: date-time
+        weight_gross:
+          type: [number, "null"]
+          format: double
+        product_review:
+          type: [integer, "null"]
+        mirror:
+          type: [integer, "null"]
+        process:
+          type: [integer, "null"]
+        fact_date:
+          type: [string, "null"]
+          format: date-time
+        entrance_review:
+          type: [integer, "null"]
+        payment_euro:
+          type: [integer, "null"]
+        spec_price:
+          type: [integer, "null"]
+        show_msg:
+          type: [integer, "null"]
+        delivery_price_euro:
+          type: [number, "null"]
+          format: double
+        address_payer:
+          type: [integer, "null"]
+        sending_date:
+          type: [string, "null"]
+          format: date-time
+        delivery_calculate_type:
+          type: [integer, "null"]
+        full_payment_date:
+          type: [string, "null"]
+          format: date
+        bank_details:
+          type: [string, "null"]
+        delivery_apartment_office:
+          type: [string, "null"]
+          maxLength: 30
+        create_date:
+          type: string
+          format: date-time
+          description: Server-managed, set at insert and never updated.
+        update_date:
+          type: [string, "null"]
+          format: date-time
+          description: Server-managed, refreshed on every update.
+

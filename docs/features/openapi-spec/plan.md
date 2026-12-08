@@ -13,7 +13,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       `make openapi-lint` target with a `##` help comment.
       Verify: `make openapi-lint` passes against the skeleton.
 
-- [ ] 3. Add reusable error and order schemas under `components.schemas`:
+- [x] 3. Add reusable error and order schemas under `components.schemas`:
       `Error` (`{"error": string}`) and `Order` (contract columns mirrored from
       the WSDL `<xsd:complexType name="Order">`).
       Verify: `make openapi-lint`.
