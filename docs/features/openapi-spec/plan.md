@@ -28,7 +28,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       `year|month|day` + `data` items year/month/day/count), 400 → `Error`.
       Verify: `make openapi-lint`.
 
-- [ ] 6. Document `GET /api/orders/search`: query parameters (q required
+- [x] 6. Document `GET /api/orders/search`: query parameters (q required
       non-blank, limit 1–100 default 20, offset ≥ 0 default 0),
       `OrderHit` schema (order row + `score`), 400 → `Error`, 503 → `Error`.
       Verify: `make openapi-lint`.

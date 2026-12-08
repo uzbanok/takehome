@@ -148,6 +148,76 @@ paths:
               example:
                 error: 'Parameter "month" requires "year".'
 
+  /api/orders/search:
+    get:
+      operationId: searchOrders
+      summary: Full-text order search with relevance scores.
+      description: >
+        Searches orders in the Manticore full-text index and returns the
+        matching full order rows (read back from the orders table) in
+        relevance order, each with its score. Ids that vanished from the
+        orders table between indexing and the query are dropped. An empty
+        hits list is a normal "no matches" result (200).
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: >
+            Search query. Must not be blank and must contain at least one
+            non-whitespace character (a missing or empty q fails validation
+            with 400).
+          schema:
+            type: string
+            minLength: 1
+            pattern: '\S'
+            example: beige sofa
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of hits to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+        - name: offset
+          in: query
+          required: false
+          description: Number of hits to skip (for pagination through results).
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+            example: 0
+      responses:
+        '200':
+          description: Matching order rows with relevance scores, best match first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderHit'
+        '400':
+          description: >
+            Query validation failure (blank/whitespace-only q, non-integer
+            or out-of-range limit/offset).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Parameter "q" is required and must not be empty.'
+        '503':
+          description: The search backend (Manticore) is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Order search is unavailable: connection refused.'
+
 
 components:
   schemas:
@@ -241,6 +311,22 @@ components:
           type: integer
           minimum: 0
           description: Number of orders in the period.
+
+    OrderHit:
+      description: >
+        A search hit: the full order row (see `Order`) plus the relevance
+        score the search engine assigned. Hits are ordered by score,
+        best match first.
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          required:
+            - score
+          properties:
+            score:
+              type: number
+              format: double
+              description: Search engine relevance weight of the hit.
 
     Order:
       type: object
