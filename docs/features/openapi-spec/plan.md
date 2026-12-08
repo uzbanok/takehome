@@ -33,7 +33,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       `OrderHit` schema (order row + `score`), 400 → `Error`, 503 → `Error`.
       Verify: `make openapi-lint`.
 
-- [ ] 7. Document `GET /api/price`: required slug parameters
+- [x] 7. Document `GET /api/price`: required slug parameters
       (`factory`, `collection`, `article`, lowercase-slug pattern),
       `PriceResponse` schema, 400/404/502 → `Error`.
       Verify: `make openapi-lint`.

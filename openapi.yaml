@@ -218,6 +218,78 @@ paths:
               example:
                 error: 'Order search is unavailable: connection refused.'
 
+  /api/price:
+    get:
+      operationId: getProductPrice
+      summary: Look up a product price by slug path.
+      description: >
+        Looks up the price of a product identified by the lowercase-slug
+        triple factory/collection/article (scraped from the manufacturer
+        site, with caching). All three parameters are required.
+      parameters:
+        - name: factory
+          in: query
+          required: true
+          description: Factory (manufacturer) slug.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: miacasa
+        - name: collection
+          in: query
+          required: true
+          description: Collection slug within the factory.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: classic-sofas
+        - name: article
+          in: query
+          required: true
+          description: Article slug within the collection.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: sofa-3-seater-beige
+      responses:
+        '200':
+          description: The price and the resolved slug path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceResponse'
+              example:
+                price: 1299.99
+                factory: miacasa
+                collection: classic-sofas
+                article: sofa-3-seater-beige
+        '400':
+          description: >
+            Query validation failure (missing, empty or malformed slug:
+            slugs are lowercase letters, digits and hyphens, without
+            leading/trailing hyphens).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Parameter "factory" must be a lowercase slug (letters, digits, hyphens).'
+        '404':
+          description: The product does not exist on the manufacturer site.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Product not found.'
+        '502':
+          description: >
+            The price could not be scraped (manufacturer site unreachable,
+            changed layout, unparsable price).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Price scraping failed.'
+
 
 components:
   schemas:
@@ -327,6 +399,33 @@ components:
               type: number
               format: double
               description: Search engine relevance weight of the hit.
+
+    Slug:
+      type: string
+      description: >
+        Lowercase slug: lowercase letters and digits separated by single
+        hyphens, no leading/trailing hyphen (PriceRequest slug pattern).
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+
+    PriceResponse:
+      type: object
+      description: 'Response of GET /api/price: the price and the resolved slug path.'
+      required:
+        - price
+        - factory
+        - collection
+        - article
+      properties:
+        price:
+          type: number
+          format: double
+          description: Price of the product (positive).
+        factory:
+          $ref: '#/components/schemas/Slug'
+        collection:
+          $ref: '#/components/schemas/Slug'
+        article:
+          $ref: '#/components/schemas/Slug'
 
     Order:
       type: object
