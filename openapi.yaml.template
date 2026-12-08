@@ -1,0 +1,862 @@
+# Template for the OpenAPI description of the takehome API surface
+# (REST + SOAP). The SOAP endpoint is described as a summary here; the
+# WSDL served at /api/orders/soap?wsdl remains the authoritative SOAP
+# contract. The {{APP_URL}}:{{WEB_PORT}} server placeholder is filled by
+# `make setup` (application URL and host web port collected during
+# setup), which renders this template to openapi.yaml (gitignored) —
+# same flow as the SOAP WSDL template. Lint the rendered document with:
+# make openapi-lint (Redocly CLI in Docker).
+openapi: 3.1.0
+
+info:
+  title: Takehome API
+  version: 1.0.0
+  description: |
+    REST API for order lookup, grouped order statistics, order search and
+    product price lookup, plus a SOAP service for order create/update.
+
+    Every REST error response uses the same JSON shape: `{"error": string}`
+    (see the `Error` schema) — this covers validation failures (400), missing
+    resources (404), an unavailable search backend (503) and scraping
+    failures (502).
+
+    The SOAP endpoint is documented as a summary below; the WSDL document
+    served at `GET /api/orders/soap?wsdl` is the authoritative, field-level
+    SOAP contract.
+
+servers:
+  - url: '{{APP_URL}}:{{WEB_PORT}}'
+    description: >
+      Application URL and host web port as configured during
+      `make setup` (APP_URL and WEB_PORT in .docker/.env; defaults
+      http://127.0.0.1 and 8080).
+
+# The API has no authentication or authorization; every endpoint is public.
+security: []
+
+paths:
+  /api/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Fetch a full order row by id.
+      description: >
+        Returns the complete order row (all contract columns, see `Order`)
+        stored in the orders table.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: >
+            Order row identifier. The route accepts digit-only strings
+            (`\d+`); anything else is a routing error rendered as `Error`
+            with status 404.
+          schema:
+            type: integer
+            minimum: 0
+            example: 42
+      responses:
+        '200':
+          description: The order row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          description: No order with this id exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Order 42 not found.'
+
+  /api/orders/grouped:
+    get:
+      operationId: listGroupedOrderStatistics
+      summary: Order counts grouped by calendar period.
+      description: >
+        Groups orders on create_date at a drill-down level resolved from the
+        optional filters: no filters groups by year, a year groups by month
+        within that year, year + month groups by day within that month.
+        Periods are ordered newest first; the result is the page/perPage
+        slice. totalItems counts groups (not orders).
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number. Pages beyond the last page yield no data.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+        - name: perPage
+          in: query
+          required: false
+          description: Groups per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+        - name: year
+          in: query
+          required: false
+          description: >
+            Filters create_date to this year and drills the grouping down to
+            months (with month: days).
+          schema:
+            type: integer
+            minimum: 1980
+            maximum: 2100
+            example: 2024
+        - name: month
+          in: query
+          required: false
+          description: >
+            Requires year (requests with month but no year fail validation
+            with 400). Filters to this month within the year and drills the
+            grouping down to days.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            example: 6
+      responses:
+        '200':
+          description: Pagination meta plus the grouped counts page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupedStatsResponse'
+              example:
+                meta:
+                  page: 1
+                  perPage: 20
+                  totalItems: 2
+                  totalPages: 1
+                  groupBy: year
+                data:
+                  - year: 2024
+                    count: 12
+                  - year: 2023
+                    count: 7
+        '400':
+          description: >
+            Query validation failure (non-integer input, out-of-range values,
+            or month without year).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Parameter "month" requires "year".'
+
+  /api/orders/search:
+    get:
+      operationId: searchOrders
+      summary: Full-text order search with relevance scores.
+      description: >
+        Searches orders in the Manticore full-text index and returns the
+        matching full order rows (read back from the orders table) in
+        relevance order, each with its score. Ids that vanished from the
+        orders table between indexing and the query are dropped. An empty
+        hits list is a normal "no matches" result (200).
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: >
+            Search query. Must not be blank and must contain at least one
+            non-whitespace character (a missing or empty q fails validation
+            with 400).
+          schema:
+            type: string
+            minLength: 1
+            pattern: '\S'
+            example: beige sofa
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of hits to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+        - name: offset
+          in: query
+          required: false
+          description: Number of hits to skip (for pagination through results).
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+            example: 0
+      responses:
+        '200':
+          description: Matching order rows with relevance scores, best match first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderHit'
+        '400':
+          description: >
+            Query validation failure (blank/whitespace-only q, non-integer
+            or out-of-range limit/offset).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Parameter "q" is required and must not be empty.'
+        '503':
+          description: The search backend (Manticore) is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Order search is unavailable: connection refused.'
+
+  /api/price:
+    get:
+      operationId: getProductPrice
+      summary: Look up a product price by slug path.
+      description: >
+        Looks up the price of a product identified by the lowercase-slug
+        triple factory/collection/article (scraped from the manufacturer
+        site, with caching). All three parameters are required.
+      parameters:
+        - name: factory
+          in: query
+          required: true
+          description: Factory (manufacturer) slug.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: miacasa
+        - name: collection
+          in: query
+          required: true
+          description: Collection slug within the factory.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: classic-sofas
+        - name: article
+          in: query
+          required: true
+          description: Article slug within the collection.
+          schema:
+            $ref: '#/components/schemas/Slug'
+          example: sofa-3-seater-beige
+      responses:
+        '200':
+          description: The price and the resolved slug path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceResponse'
+              example:
+                price: 1299.99
+                factory: miacasa
+                collection: classic-sofas
+                article: sofa-3-seater-beige
+        '400':
+          description: >
+            Query validation failure (missing, empty or malformed slug:
+            slugs are lowercase letters, digits and hyphens, without
+            leading/trailing hyphens).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Parameter "factory" must be a lowercase slug (letters, digits, hyphens).'
+        '404':
+          description: The product does not exist on the manufacturer site.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Product not found.'
+        '502':
+          description: >
+            The price could not be scraped (manufacturer site unreachable,
+            changed layout, unparsable price).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Price scraping failed.'
+
+  /api/orders/soap:
+    get:
+      operationId: getOrdersSoapWsdl
+      summary: Serve the SOAP WSDL document.
+      description: >
+        Serves the rendered WSDL document (Content-Type text/xml) for the
+        orders SOAP service. The WSDL — including the full field-by-field
+        XSD schemas for CreateOrderRequest / UpdateOrderRequest and the
+        Order response type — is the authoritative SOAP contract; this
+        OpenAPI document describes the SOAP endpoint only as a summary.
+        The WSDL is served when the wsdl query parameter is present; a GET
+        without it answers with the JSON `Error` shape and status 404.
+      parameters:
+        - name: wsdl
+          in: query
+          required: true
+          description: Presence of this (valueless) parameter selects WSDL serving.
+          schema:
+            type: string
+            enum: ['']
+          example: ''
+          allowEmptyValue: true
+      responses:
+        '200':
+          description: The WSDL document (authoritative SOAP contract).
+          content:
+            text/xml:
+              schema:
+                type: string
+        '404':
+          description: GET without the wsdl query parameter (JSON error body).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'The WSDL document is served via /api/orders/soap?wsdl.'
+    post:
+      operationId: ordersSoapEndpoint
+      summary: SOAP 1.1/1.2 endpoint (document/literal wrapped CreateOrder and UpdateOrder).
+      description: >
+        Runs the SOAP service. Two operations, document/literal wrapped:
+        `CreateOrder` (insert a new order row; optional columns take the DB
+        default or NULL) and `UpdateOrder` (full replacement of the row: every
+        field required, xsi:nil only on nullable columns). Both SOAP versions
+        are served — SOAP 1.1 (Content-Type text/xml) and SOAP 1.2
+        (Content-Type application/soap+xml); the envelope namespace of the
+        request selects the version and the response answers in the same
+        version. Requests are validated against the XSD schema extracted from
+        the WSDL before processing. This is a summary only: the WSDL document
+        served at GET /api/orders/soap?wsdl is the authoritative, field-level
+        contract (request/response elements, types, facets, nillability) and
+        is not reproduced as XML schemas here.
+      requestBody:
+        description: >
+          SOAP envelope (SOAP 1.1 or 1.2) whose Body carries the
+          CreateOrderRequest or UpdateOrderRequest wrapper element in the
+          target namespace urn:app:orders:soap:v1.
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+            examples:
+              createOrder:
+                summary: CreateOrder request (SOAP 1.1, mandatory fields only).
+                value: |
+                  <?xml version="1.0" encoding="UTF-8"?>
+                  <SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/">
+                    <SOAP-ENV:Body>
+                      <CreateOrderRequest xmlns="urn:app:orders:soap:v1">
+                        <hash>6f1c3a54b9e2d7f0a8c4d5e6b7a8f9c0</hash>
+                        <token>4b9d2e8a1c7f5a3b6d0e8f2a4c6b8d0e</token>
+                        <pay_type>1</pay_type>
+                        <locale>en</locale>
+                        <name>Web order #1042</name>
+                      </CreateOrderRequest>
+                    </SOAP-ENV:Body>
+                  </SOAP-ENV:Envelope>
+          application/soap+xml:
+            schema:
+              type: string
+            examples:
+              updateOrder:
+                summary: >
+                  UpdateOrder request (SOAP 1.2). Illustrative excerpt:
+                  unlike CreateOrder, UpdateOrder requires every field
+                  (full replacement; xsi:nil only on nullable columns), so
+                  this truncated body alone would fail schema validation.
+                value: |
+                  <?xml version="1.0" encoding="UTF-8"?>
+                  <env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">
+                    <env:Body>
+                      <UpdateOrderRequest xmlns="urn:app:orders:soap:v1">
+                        <id>42</id>
+                        <hash>6f1c3a54b9e2d7f0a8c4d5e6b7a8f9c0</hash>
+                        <token>4b9d2e8a1c7f5a3b6d0e8f2a4c6b8d0e</token>
+                        <pay_type>1</pay_type>
+                        <locale>en</locale>
+                        <name>Web order #1042</name>
+                      </UpdateOrderRequest>
+                    </env:Body>
+                  </env:Envelope>
+      responses:
+        '200':
+          description: >
+            SOAP response envelope. Contains either the operation response
+            (CreateOrderResponse / UpdateOrderResponse wrapper with the
+            stored `Order`, see the WSDL) or — for client faults such as
+            schema violations or contract check failures — a fault envelope
+            (SOAP 1.1 faultcode/faultstring, SOAP 1.2 Code/Reason with
+            Sender mapped from Client). Client faults answer with HTTP 200
+            per SOAP semantics.
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/soap+xml:
+              schema:
+                type: string
+        '500':
+          description: >
+            Server fault envelope: an unexpected server-side failure. SOAP
+            1.1 uses faultcode SOAP-ENV:Server, SOAP 1.2 uses
+            Code/Value env:Receiver.
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/soap+xml:
+              schema:
+                type: string
+
+
+components:
+  schemas:
+    Error:
+      type: object
+      description: >
+        Uniform error body of every REST error response: validation
+        failures (400), missing resources (404), an unavailable search
+        backend (503) and scraping failures (502) all use this shape
+        (rendered by JsonHttpExceptionListener and the REST controllers).
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message.
+
+    GroupedStatsResponse:
+      type: object
+      description: >
+        Response of GET /api/orders/grouped: pagination meta plus the
+        grouped counts of the requested page.
+      required:
+        - meta
+        - data
+      properties:
+        meta:
+          type: object
+          required:
+            - page
+            - perPage
+            - totalItems
+            - totalPages
+            - groupBy
+          properties:
+            page:
+              type: integer
+              minimum: 1
+              description: Requested 1-based page number.
+            perPage:
+              type: integer
+              minimum: 1
+              maximum: 100
+              description: Requested groups per page.
+            totalItems:
+              type: integer
+              minimum: 0
+              description: Number of groups at the drill-down level (not orders).
+            totalPages:
+              type: integer
+              minimum: 0
+              description: ceil(totalItems / perPage); 0 when there are no groups.
+            groupBy:
+              type: string
+              enum: [year, month, day]
+              description: >
+                Drill-down level: year when no filter was given, month when
+                year was given, day when year + month were given.
+        data:
+          type: array
+          description: >
+            Grouped counts of the requested page, newest period first.
+            Empty when there are no groups or the page is beyond the last.
+          items:
+            $ref: '#/components/schemas/GroupedStatsItem'
+
+    GroupedStatsItem:
+      type: object
+      description: >
+        One period bucket. Always carries year and count; month appears at
+        the month level (year filter given); day appears at the day level
+        (year + month filters given), alongside month.
+      required:
+        - year
+        - count
+      properties:
+        year:
+          type: integer
+          description: Year of the period (from create_date).
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: Month of the period; present at month and day levels only.
+        day:
+          type: integer
+          minimum: 1
+          maximum: 31
+          description: Day of the period; present at the day level only.
+        count:
+          type: integer
+          minimum: 0
+          description: Number of orders in the period.
+
+    OrderHit:
+      description: >
+        A search hit: the full order row (see `Order`) plus the relevance
+        score the search engine assigned. Hits are ordered by score,
+        best match first.
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          required:
+            - score
+          properties:
+            score:
+              type: number
+              format: double
+              description: Search engine relevance weight of the hit.
+
+    Slug:
+      type: string
+      description: >
+        Lowercase slug: lowercase letters and digits separated by single
+        hyphens, no leading/trailing hyphen (PriceRequest slug pattern).
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+
+    PriceResponse:
+      type: object
+      description: 'Response of GET /api/price: the price and the resolved slug path.'
+      required:
+        - price
+        - factory
+        - collection
+        - article
+      properties:
+        price:
+          type: number
+          format: double
+          description: Price of the product (positive).
+        factory:
+          $ref: '#/components/schemas/Slug'
+        collection:
+          $ref: '#/components/schemas/Slug'
+        article:
+          $ref: '#/components/schemas/Slug'
+
+    Order:
+      type: object
+      description: >
+        Full order row. Column order, types and length facets mirror the
+        WSDL `<xsd:complexType name="Order">` (app/src/Api/Order/Soap/
+        orders.wsdl.template): int -> integer, short/byte -> integer,
+        double -> number (format double), varchar(n) -> string with
+        maxLength, date -> date, datetime -> date-time. Nullability
+        follows the WSDL nillable flag (NOT NULL columns are non-null).
+        All columns are always present in REST responses (the row is
+        read back verbatim from the orders table). REST responses carry
+        the raw database lexical forms for dates ("YYYY-MM-DD" and
+        "YYYY-MM-DD HH:MM:SS"); the SOAP layer serializes dates to their
+        strict XSD lexical forms.
+      required:
+        - id
+        - hash
+        - user_id
+        - token
+        - number
+        - status
+        - email
+        - vat_type
+        - vat_number
+        - tax_number
+        - discount
+        - delivery
+        - delivery_type
+        - delivery_time_min
+        - delivery_time_max
+        - delivery_time_confirm_min
+        - delivery_time_confirm_max
+        - delivery_time_fast_pay_min
+        - delivery_time_fast_pay_max
+        - delivery_old_time_min
+        - delivery_old_time_max
+        - delivery_index
+        - delivery_country
+        - delivery_region
+        - delivery_city
+        - delivery_address
+        - delivery_building
+        - delivery_phone_code
+        - delivery_phone
+        - sex
+        - client_name
+        - client_surname
+        - company_name
+        - pay_type
+        - pay_date_execution
+        - offset_date
+        - offset_reason
+        - proposed_date
+        - ship_date
+        - tracking_number
+        - manager_name
+        - manager_email
+        - manager_phone
+        - carrier_name
+        - carrier_contact_data
+        - locale
+        - cur_rate
+        - currency
+        - measure
+        - name
+        - description
+        - warehouse_data
+        - step
+        - address_equal
+        - bank_transfer_requested
+        - accept_pay
+        - cancel_date
+        - weight_gross
+        - product_review
+        - mirror
+        - process
+        - fact_date
+        - entrance_review
+        - payment_euro
+        - spec_price
+        - show_msg
+        - delivery_price_euro
+        - address_payer
+        - sending_date
+        - delivery_calculate_type
+        - full_payment_date
+        - bank_details
+        - delivery_apartment_office
+        - create_date
+        - update_date
+      properties:
+        id:
+          type: integer
+          description: Server-generated row identifier.
+        hash:
+          type: string
+          maxLength: 32
+        user_id:
+          type: [integer, "null"]
+        token:
+          type: string
+          maxLength: 64
+        number:
+          type: [string, "null"]
+          maxLength: 10
+        status:
+          type: integer
+        email:
+          type: [string, "null"]
+          maxLength: 100
+        vat_type:
+          type: integer
+        vat_number:
+          type: [string, "null"]
+          maxLength: 100
+        tax_number:
+          type: [string, "null"]
+          maxLength: 50
+        discount:
+          type: [integer, "null"]
+        delivery:
+          type: [number, "null"]
+          format: double
+        delivery_type:
+          type: integer
+        delivery_time_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_max:
+          type: [string, "null"]
+          format: date
+        delivery_time_confirm_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_confirm_max:
+          type: [string, "null"]
+          format: date
+        delivery_time_fast_pay_min:
+          type: [string, "null"]
+          format: date
+        delivery_time_fast_pay_max:
+          type: [string, "null"]
+          format: date
+        delivery_old_time_min:
+          type: [string, "null"]
+          format: date
+        delivery_old_time_max:
+          type: [string, "null"]
+          format: date
+        delivery_index:
+          type: [string, "null"]
+          maxLength: 20
+        delivery_country:
+          type: [integer, "null"]
+        delivery_region:
+          type: [string, "null"]
+          maxLength: 50
+        delivery_city:
+          type: [string, "null"]
+          maxLength: 200
+        delivery_address:
+          type: [string, "null"]
+          maxLength: 300
+        delivery_building:
+          type: [string, "null"]
+          maxLength: 200
+        delivery_phone_code:
+          type: [string, "null"]
+          maxLength: 20
+        delivery_phone:
+          type: [string, "null"]
+          maxLength: 20
+        sex:
+          type: [integer, "null"]
+        client_name:
+          type: [string, "null"]
+          maxLength: 255
+        client_surname:
+          type: [string, "null"]
+          maxLength: 255
+        company_name:
+          type: [string, "null"]
+          maxLength: 255
+        pay_type:
+          type: integer
+        pay_date_execution:
+          type: [string, "null"]
+          format: date-time
+        offset_date:
+          type: [string, "null"]
+          format: date-time
+        offset_reason:
+          type: [integer, "null"]
+        proposed_date:
+          type: [string, "null"]
+          format: date-time
+        ship_date:
+          type: [string, "null"]
+          format: date-time
+        tracking_number:
+          type: [string, "null"]
+          maxLength: 50
+        manager_name:
+          type: [string, "null"]
+          maxLength: 20
+        manager_email:
+          type: [string, "null"]
+          maxLength: 30
+        manager_phone:
+          type: [string, "null"]
+          maxLength: 20
+        carrier_name:
+          type: [string, "null"]
+          maxLength: 50
+        carrier_contact_data:
+          type: [string, "null"]
+          maxLength: 255
+        locale:
+          type: string
+          maxLength: 5
+        cur_rate:
+          type: [number, "null"]
+          format: double
+        currency:
+          type: string
+          maxLength: 3
+        measure:
+          type: string
+          maxLength: 3
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          maxLength: 1000
+        warehouse_data:
+          type: [string, "null"]
+        step:
+          type: integer
+        address_equal:
+          type: [integer, "null"]
+        bank_transfer_requested:
+          type: [integer, "null"]
+        accept_pay:
+          type: [integer, "null"]
+        cancel_date:
+          type: [string, "null"]
+          format: date-time
+        weight_gross:
+          type: [number, "null"]
+          format: double
+        product_review:
+          type: [integer, "null"]
+        mirror:
+          type: [integer, "null"]
+        process:
+          type: [integer, "null"]
+        fact_date:
+          type: [string, "null"]
+          format: date-time
+        entrance_review:
+          type: [integer, "null"]
+        payment_euro:
+          type: [integer, "null"]
+        spec_price:
+          type: [integer, "null"]
+        show_msg:
+          type: [integer, "null"]
+        delivery_price_euro:
+          type: [number, "null"]
+          format: double
+        address_payer:
+          type: [integer, "null"]
+        sending_date:
+          type: [string, "null"]
+          format: date-time
+        delivery_calculate_type:
+          type: [integer, "null"]
+        full_payment_date:
+          type: [string, "null"]
+          format: date
+        bank_details:
+          type: [string, "null"]
+        delivery_apartment_office:
+          type: [string, "null"]
+          maxLength: 30
+        create_date:
+          type: string
+          format: date-time
+          description: Server-managed, set at insert and never updated.
+        update_date:
+          type: [string, "null"]
+          format: date-time
+          description: Server-managed, refreshed on every update.
+
