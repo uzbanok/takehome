@@ -45,7 +45,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       pointer to `?wsdl` as authoritative contract).
       Verify: `make openapi-lint`.
 
-- [ ] 9. Final cross-check: parameter constraints and response shapes against
+- [x] 9. Final cross-check: parameter constraints and response shapes against
       controllers/DTOs/WSDL; run `make openapi-lint` and `bin/phpunit` to
       confirm nothing else broke.
       Verify: lint passes with zero errors, test suite green.
