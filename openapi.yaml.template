@@ -379,7 +379,11 @@ paths:
               type: string
             examples:
               updateOrder:
-                summary: UpdateOrder request (SOAP 1.2, mandatory fields only).
+                summary: >
+                  UpdateOrder request (SOAP 1.2). Illustrative excerpt:
+                  unlike CreateOrder, UpdateOrder requires every field
+                  (full replacement; xsi:nil only on nullable columns), so
+                  this truncated body alone would fail schema validation.
                 value: |
                   <?xml version="1.0" encoding="UTF-8"?>
                   <env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">
