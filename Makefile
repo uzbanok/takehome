@@ -11,7 +11,7 @@ PROD    := $(COMPOSE) -f .docker/compose.prod.yaml
 # Pre-seed answers non-interactively, e.g.: make setup PROJECT_NAME=myapp
 export PROJECT_NAME HOST_UID HOST_GID DATABASE_URL APP_SECRET APP_URL WEB_PORT MANTICORE_HTTP_PORT FORCE
 
-.PHONY: help setup up down logs prod-up prod-down
+.PHONY: help setup up down logs prod-up prod-down openapi-lint
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -72,3 +72,6 @@ prod-up: ## Build and start the prod stack (host port from WEB_PORT in .docker/.
 
 prod-down: ## Stop the prod stack
 	$(PROD) down
+
+openapi-lint: ## Lint openapi.yaml with the Redocly CLI (in Docker)
+	bin/openapi-lint

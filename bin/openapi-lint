@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Lints openapi.yaml at the repo root with the Redocly CLI in a Docker
+# container, so the host needs nothing but Docker (same policy as the rest
+# of the bin/ wrappers).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec docker run --rm \
+    -v "$PWD:/spec" \
+    redocly/cli lint /spec/openapi.yaml

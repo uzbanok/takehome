@@ -1,0 +1,8 @@
+# Redocly CLI configuration used by bin/openapi-lint / make openapi-lint.
+extends:
+  - recommended
+
+rules:
+  # The project declares no OSS license; the recommendation to add one
+  # does not apply to this takehome repository.
+  info-license: off

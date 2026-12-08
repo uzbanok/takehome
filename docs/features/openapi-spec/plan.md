@@ -8,7 +8,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       `http://127.0.0.1:8080`, empty `paths`).
       Verify: file exists, `git diff` review.
 
-- [ ] 2. Add the Dockerized lint wrapper: `bin/openapi-lint` (runs `redocly/cli`
+- [x] 2. Add the Dockerized lint wrapper: `bin/openapi-lint` (runs `redocly/cli`
       in a container mounting the repo root, linting `openapi.yaml`) and a
       `make openapi-lint` target with a `##` help comment.
       Verify: `make openapi-lint` passes against the skeleton.
