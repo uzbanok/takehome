@@ -38,7 +38,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       `PriceResponse` schema, 400/404/502 → `Error`.
       Verify: `make openapi-lint`.
 
-- [ ] 8. Document the SOAP service as summary + WSDL pointer:
+- [x] 8. Document the SOAP service as summary + WSDL pointer:
       `GET /api/orders/soap?wsdl` (serves WSDL, `text/xml`) and
       `POST /api/orders/soap` (document/literal wrapped `CreateOrder` /
       `UpdateOrder`, SOAP 1.1 + 1.2, one example envelope, fault semantics,

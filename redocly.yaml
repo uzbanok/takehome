@@ -6,3 +6,7 @@ rules:
   # The project declares no OSS license; the recommendation to add one
   # does not apply to this takehome repository.
   info-license: off
+  # The SOAP POST endpoint answers client faults with HTTP 200 fault
+  # envelopes (SOAP semantics), so it legitimately has no 4xx response;
+  # all REST operations document their 4xx responses regardless.
+  operation-4xx-response: off

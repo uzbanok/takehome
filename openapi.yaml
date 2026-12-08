@@ -290,6 +290,135 @@ paths:
               example:
                 error: 'Price scraping failed.'
 
+  /api/orders/soap:
+    get:
+      operationId: getOrdersSoapWsdl
+      summary: Serve the SOAP WSDL document.
+      description: >
+        Serves the rendered WSDL document (Content-Type text/xml) for the
+        orders SOAP service. The WSDL — including the full field-by-field
+        XSD schemas for CreateOrderRequest / UpdateOrderRequest and the
+        Order response type — is the authoritative SOAP contract; this
+        OpenAPI document describes the SOAP endpoint only as a summary.
+        The WSDL is served when the wsdl query parameter is present; a GET
+        without it answers with the JSON `Error` shape and status 404.
+      parameters:
+        - name: wsdl
+          in: query
+          required: true
+          description: Presence of this (valueless) parameter selects WSDL serving.
+          schema:
+            type: string
+            enum: ['']
+          example: ''
+          allowEmptyValue: true
+      responses:
+        '200':
+          description: The WSDL document (authoritative SOAP contract).
+          content:
+            text/xml:
+              schema:
+                type: string
+        '404':
+          description: GET without the wsdl query parameter (JSON error body).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'The WSDL document is served via /api/orders/soap?wsdl.'
+    post:
+      operationId: ordersSoapEndpoint
+      summary: SOAP 1.1/1.2 endpoint (document/literal wrapped CreateOrder and UpdateOrder).
+      description: >
+        Runs the SOAP service. Two operations, document/literal wrapped:
+        `CreateOrder` (insert a new order row; optional columns take the DB
+        default or NULL) and `UpdateOrder` (full replacement of the row: every
+        field required, xsi:nil only on nullable columns). Both SOAP versions
+        are served — SOAP 1.1 (Content-Type text/xml) and SOAP 1.2
+        (Content-Type application/soap+xml); the envelope namespace of the
+        request selects the version and the response answers in the same
+        version. Requests are validated against the XSD schema extracted from
+        the WSDL before processing. This is a summary only: the WSDL document
+        served at GET /api/orders/soap?wsdl is the authoritative, field-level
+        contract (request/response elements, types, facets, nillability) and
+        is not reproduced as XML schemas here.
+      requestBody:
+        description: >
+          SOAP envelope (SOAP 1.1 or 1.2) whose Body carries the
+          CreateOrderRequest or UpdateOrderRequest wrapper element in the
+          target namespace urn:app:orders:soap:v1.
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+            examples:
+              createOrder:
+                summary: CreateOrder request (SOAP 1.1, mandatory fields only).
+                value: |
+                  <?xml version="1.0" encoding="UTF-8"?>
+                  <SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/">
+                    <SOAP-ENV:Body>
+                      <CreateOrderRequest xmlns="urn:app:orders:soap:v1">
+                        <hash>6f1c3a54b9e2d7f0a8c4d5e6b7a8f9c0</hash>
+                        <token>4b9d2e8a1c7f5a3b6d0e8f2a4c6b8d0e</token>
+                        <pay_type>1</pay_type>
+                        <locale>en</locale>
+                        <name>Web order #1042</name>
+                      </CreateOrderRequest>
+                    </SOAP-ENV:Body>
+                  </SOAP-ENV:Envelope>
+          application/soap+xml:
+            schema:
+              type: string
+            examples:
+              updateOrder:
+                summary: UpdateOrder request (SOAP 1.2, mandatory fields only).
+                value: |
+                  <?xml version="1.0" encoding="UTF-8"?>
+                  <env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">
+                    <env:Body>
+                      <UpdateOrderRequest xmlns="urn:app:orders:soap:v1">
+                        <id>42</id>
+                        <hash>6f1c3a54b9e2d7f0a8c4d5e6b7a8f9c0</hash>
+                        <token>4b9d2e8a1c7f5a3b6d0e8f2a4c6b8d0e</token>
+                        <pay_type>1</pay_type>
+                        <locale>en</locale>
+                        <name>Web order #1042</name>
+                      </UpdateOrderRequest>
+                    </env:Body>
+                  </env:Envelope>
+      responses:
+        '200':
+          description: >
+            SOAP response envelope. Contains either the operation response
+            (CreateOrderResponse / UpdateOrderResponse wrapper with the
+            stored `Order`, see the WSDL) or — for client faults such as
+            schema violations or contract check failures — a fault envelope
+            (SOAP 1.1 faultcode/faultstring, SOAP 1.2 Code/Reason with
+            Sender mapped from Client). Client faults answer with HTTP 200
+            per SOAP semantics.
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/soap+xml:
+              schema:
+                type: string
+        '500':
+          description: >
+            Server fault envelope: an unexpected server-side failure. SOAP
+            1.1 uses faultcode SOAP-ENV:Server, SOAP 1.2 uses
+            Code/Value env:Receiver.
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/soap+xml:
+              schema:
+                type: string
+
 
 components:
   schemas:
