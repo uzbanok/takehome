@@ -26,7 +26,45 @@ servers:
       Local dev stack. The port comes from WEB_PORT in .docker/.env
       (default 8080); adjust the URL to match your deployment.
 
-paths: {}
+# The API has no authentication or authorization; every endpoint is public.
+security: []
+
+paths:
+  /api/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Fetch a full order row by id.
+      description: >
+        Returns the complete order row (all contract columns, see `Order`)
+        stored in the orders table.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: >
+            Order row identifier. The route accepts digit-only strings
+            (`\d+`); anything else is a routing error rendered as `Error`
+            with status 404.
+          schema:
+            type: integer
+            minimum: 0
+            example: 42
+      responses:
+        '200':
+          description: The order row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          description: No order with this id exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'Order 42 not found.'
+
 
 components:
   schemas:

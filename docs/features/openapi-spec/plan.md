@@ -18,7 +18,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       the WSDL `<xsd:complexType name="Order">`).
       Verify: `make openapi-lint`.
 
-- [ ] 4. Document `GET /api/orders/{id}` (path parameter `id` integer `\d+`;
+- [x] 4. Document `GET /api/orders/{id}` (path parameter `id` integer `\d+`;
       200 → `Order`, 404 → `Error`).
       Verify: `make openapi-lint`.
 
