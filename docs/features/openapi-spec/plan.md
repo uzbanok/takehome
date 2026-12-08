@@ -22,7 +22,7 @@ Run `make openapi-lint` (Redocly CLI in Docker) after every task that touches `o
       200 → `Order`, 404 → `Error`).
       Verify: `make openapi-lint`.
 
-- [ ] 5. Document `GET /api/orders/grouped`: query parameters with defaults and
+- [x] 5. Document `GET /api/orders/grouped`: query parameters with defaults and
       ranges (page ≥ 1, perPage 1–100, year 1980–2100, month 1–12 requiring
       year), `GroupedStatsResponse` schema (`meta` with `groupBy` enum
       `year|month|day` + `data` items year/month/day/count), 400 → `Error`.
